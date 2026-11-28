@@ -243,6 +243,42 @@ export function EmptyRunCells() {
   )
 }
 
+// Placeholder rows while runs load: the same columns as RunCells, shimmering (`.sk`).
+// Widths vary a little per row so it reads as a table, not a striped block.
+const SK_PARTY = ['62%', '74%', '55%', '68%', '80%']
+export function SkeletonRunRows({ rows = 8, rank = false }) {
+  return Array.from({ length: rows }, (_, i) => (
+    <tr key={i} className="mp-sk-row" aria-hidden="true">
+      {rank && (
+        <td className="num">
+          <span className="sk sk-cell sk-xs" />
+        </td>
+      )}
+      <td className="name-cell">
+        <span className="sk sk-cell sk-dungeon" />
+      </td>
+      <td className="num">
+        <span className="sk sk-cell sk-xs" />
+      </td>
+      <td className="num">
+        <span className="sk sk-cell sk-sm" />
+      </td>
+      <td>
+        <span className="sk sk-cell sk-sm" />
+      </td>
+      <td>
+        <span className="sk sk-cell sk-affixes" />
+      </td>
+      <td>
+        <span className="sk sk-cell" style={{ width: SK_PARTY[i % SK_PARTY.length] }} />
+      </td>
+      <td className="num">
+        <span className="sk sk-cell sk-sm" />
+      </td>
+    </tr>
+  ))
+}
+
 // `rank`: a leading # column (the home feed's rank by score).
 export function Cols({ rank = false }) {
   return (

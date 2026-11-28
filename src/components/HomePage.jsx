@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { MPLUS_DUNGEONS, DEFAULT_MPLUS_REALM, getTopRuns } from '../lib/mythicplus.js'
-import { Cols, Head, DungeonCell, RunCells, EmptyRunCells } from './MythicPlusCard.jsx'
+import { Cols, Head, DungeonCell, RunCells, EmptyRunCells, SkeletonRunRows } from './MythicPlusCard.jsx'
 import { reportFailure } from '../lib/notify.js'
 import LatestRuns from './LatestRuns.jsx'
 
@@ -158,7 +158,27 @@ export default function HomePage({ onSelectPlayer, onImport }) {
           </button>
         </div>
       ) : loading && !data ? (
-        <div className="empty-state mp-empty">Loading Mythic+ runs…</div>
+        <div className="home-cards" aria-busy="true" aria-label="Loading Mythic+ runs">
+          <section className="player-card mp-card home-card">
+            <div className="card-head mp-head">
+              <h3 className="mp-title">
+                Best runs
+                <span className="home-scope-pill">{scopeLabel}</span>
+              </h3>
+              <span className="sk sk-cell sk-head" />
+            </div>
+            <span className="sk sk-cell sk-hint" />
+            <div className="table-scroll">
+              <table className="meter mp-meter">
+                <Cols />
+                <Head />
+                <tbody>
+                  <SkeletonRunRows rows={MPLUS_DUNGEONS.length} />
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
       ) : (
         <div className={`home-cards ${loading ? 'is-loading' : ''}`}>
           <BestTable

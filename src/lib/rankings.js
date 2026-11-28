@@ -171,7 +171,6 @@ export function playerLogs(fights, player) {
       difficulty: f.difficulty,
       boss: f.boss,
       kill: f.kill,
-      deaths: Array.isArray(f.deaths) ? f.deaths : null, // null = imported before deaths were tracked
       discredited: f.discredited === true,
       discreditReason: f.discredit_reason || null,
       spec: f.spec || null,
@@ -253,6 +252,8 @@ export function logSummary(fights, logId) {
       healing: f.healing || 0,
       hps: f.hps || 0,
       potions: f.potions || 0,
+      // Deaths on the pull ([{ t }] / [{ t, cheat }]); null on logs imported before 2026-11-28.
+      deaths: Array.isArray(f.deaths) ? f.deaths : null,
       duration: f.duration,
       hits: f.hits || 0,
     })

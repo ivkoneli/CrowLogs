@@ -1042,6 +1042,41 @@ code {
   }
 }
 
+/* ---------- M+ table skeleton rows (home page) ---------- */
+.sk-cell {
+  height: 12px;
+  width: 70%;
+  display: inline-block;
+  vertical-align: middle;
+}
+.mp-sk-row td {
+  height: 2.6rem;
+}
+.sk-xs {
+  width: 28px;
+}
+.sk-sm {
+  width: 52px;
+}
+.sk-dungeon {
+  width: 85%;
+  height: 22px;
+}
+.sk-affixes {
+  width: 96px;
+  height: 18px;
+}
+.sk-head {
+  width: 220px;
+  height: 22px;
+  border-radius: 999px;
+}
+.sk-hint {
+  width: 60%;
+  max-width: 520px;
+  margin: 0.2rem 0 0.8rem;
+}
+
 /* ---------- content skeleton (log page placeholder) ---------- */
 /* A `.sk` element is a rounded block carrying the shimmer sweep; layout-specific
    classes (sk-title, sk-row, …) only set its size and position. */
@@ -1863,30 +1898,32 @@ img.icon-slot.trinket {
   gap: 0.6rem;
   margin-bottom: 1rem;
 }
-/* Died on the pull (profile history): hover for ToD. Hollow = cheated death, survived. */
-.death-mark {
+/* Skulls after a name on the log page: one per death; hollow amber = cheated death survived. */
+.death-marks {
   display: inline-flex;
   align-items: center;
   gap: 1px;
-  margin-left: 0.35rem;
+  margin-left: 0.3rem;
   color: #e2566b;
   cursor: help;
   vertical-align: middle;
+  position: relative; /* above the bar */
+  flex-shrink: 0;
 }
-.death-mark svg {
-  width: 14px;
-  height: 14px;
+.death-marks svg {
+  width: 13px;
+  height: 13px;
 }
-.death-mark svg circle {
+.death-marks svg circle {
   fill: currentColor;
 }
-.death-mark.cheated {
+.death-marks svg.hollow {
   color: #e8a33d;
 }
-.death-mark.cheated svg circle {
+.death-marks svg.hollow circle {
   fill: none;
 }
-.death-count {
+.death-more {
   font-size: 0.6rem;
   font-weight: 700;
 }

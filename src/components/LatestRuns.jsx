@@ -10,7 +10,7 @@ import {
   dungeonIconUrl,
   runScore,
 } from '../lib/mythicplus.js'
-import { Cols, Head, DungeonCell, RunCells, Pager } from './MythicPlusCard.jsx'
+import { Cols, Head, DungeonCell, RunCells, Pager, SkeletonRunRows } from './MythicPlusCard.jsx'
 
 const KEY_LEVELS = [10, 15, 20]
 // Rank colour by the run's score, one step per 25 points (0–25 … 225–250).
@@ -134,6 +134,7 @@ export default function LatestRuns({ onSelectPlayer }) {
             <Cols rank />
             <Head rank />
             <tbody>
+              {loading && !runs.length && <SkeletonRunRows rows={10} rank />}
               {runs.map((run) => {
                 const dungeon = MPLUS_DUNGEONS.find((x) => x.id === run.map_id)
                 return (

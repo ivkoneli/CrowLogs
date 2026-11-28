@@ -7,6 +7,7 @@ import TalentStrip from './TalentStrip.jsx'
 import FactionIcon from './FactionIcon.jsx'
 import { SpecRaceSlots, TrinketSlots, LegendarySlots } from './IconSlots.jsx'
 import { SpellPanel } from './SpellBreakdown.jsx'
+import DeathMarks from './DeathMarks.jsx'
 import { useSpellHover } from '../lib/useSpellHover.js'
 
 // A column header with a shorter wording for phones, where the columns are narrow.
@@ -100,6 +101,8 @@ export function MeterRow({
   // Extra control rendered after the name's tags (the log page's admin-only toggle).
   action = null,
   showTime = true,
+  // Deaths on the pull (log page): skulls right after the name. See DeathMarks.
+  deaths = null,
 }) {
   const hover = useSpellHover(!!fightId)
   return (
@@ -139,6 +142,7 @@ export function MeterRow({
             <SpecRaceSlots klass={klass} spec={spec} specIcon={specIcon} race={race} gender={gender} />
             <PlayerName name={name} />
           </button>
+          <DeathMarks deaths={deaths} />
           {subLabel && <span className="spec-tag">{subLabel}</span>}
           {pet && <span className="pet-tag">pet</span>}
           {source === 'inspect' && (

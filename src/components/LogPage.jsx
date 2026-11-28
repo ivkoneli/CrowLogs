@@ -234,6 +234,7 @@ export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncoun
                       ) : null
                     }
                     potions={r.potions}
+                    deaths={r.deaths}
                     ilvl={r.ilvl}
                     ilvlIsLive={r.ilvlIsLive}
                     talents={r.talents}
