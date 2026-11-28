@@ -36,7 +36,8 @@ create table fights (
   -- The unit boss_pct describes when it isn't the boss itself: Il'gynoth's Eye, for a wipe
   -- before the Heart phase. Null = the boss.
   boss_pct_of text,
-  -- Deaths on this pull: [{ t }] / [{ t, cheat }], t = seconds into it (parser.js).
+  -- Deaths on this pull: [{ t }] death, [{ t, res, by }] revive, [{ t, cheat }] cheated death;
+  -- t = seconds into it (parser.js).
   -- Null on logs imported before 2026-11-28.
   deaths jsonb,
   created_at timestamptz default now()

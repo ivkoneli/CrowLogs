@@ -1,8 +1,10 @@
 // Skulls after a player's name on the log page: one per death on the pull, so a player who
 // was combat-ressed twice and died again shows three. A cheated death they lived through
 // (Trial by Combat, Cheat Death) is a hollow amber skull; one that failed shows only the
-// death that followed it. Hover lists each time of death, counted from the pull.
-// `deaths` = fights.deaths: [{ t }] / [{ t, cheat }], t = seconds into the pull.
+// death that followed it. Hover tells the story in order, counted from the pull:
+//   ToD 0:46 · Combat res at 1:03 (Rebirth from Durulmadár) · ToD 2:16
+// `deaths` = fights.deaths: [{ t }] death, [{ t, res, by }] revive, [{ t, cheat }] cheated
+// death; t = seconds into the pull.
 
 // A cheated death followed by a death within this long is the same death (Trial by Combat
 // kills ~8 s later, a failed Cheat Death within a few).
@@ -25,17 +27,20 @@ export default function DeathMarks({ deaths }) {
   if (!deaths?.length) return null
   const icons = [] // 'dead' | 'cheat'
   const lines = []
-  let died = 0
   deaths.forEach((d, i) => {
     if (d.cheat) {
       const next = deaths[i + 1]
-      const failed = next && !next.cheat && next.t - d.t <= CHEAT_FOLD_S
+      const failed = next && !next.cheat && !next.res && next.t - d.t <= CHEAT_FOLD_S
       lines.push(`Cheated death at ${clock(d.t)} (${d.cheat})${failed ? '' : ' — survived'}`)
       if (!failed) icons.push('cheat')
       return
     }
-    lines.push(died ? `Combat res → ToD ${clock(d.t)}` : `ToD ${clock(d.t)}`)
-    died++
+    if (d.res) {
+      const who = d.by ? ` from ${d.by.split('-')[0]}` : ''
+      lines.push(`${d.by ? 'Combat res' : 'Self-res'} at ${clock(d.t)} (${d.res}${who})`)
+      return
+    }
+    lines.push(`ToD ${clock(d.t)}`)
     icons.push('dead')
   })
   const shown = icons.slice(0, MAX_SKULLS)

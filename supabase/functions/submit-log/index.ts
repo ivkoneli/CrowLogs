@@ -111,9 +111,10 @@ function sanitize(row: Record<string, unknown>) {
   return out
 }
 
-// Deaths on this pull (parser.js): [{ t }] a death, [{ t, cheat }] a cheated death, t =
-// seconds into the pull. Capped, type-checked, and t kept inside the pull.
-const MAX_DEATHS = 12
+// Deaths on this pull (parser.js): [{ t }] a death, [{ t, res, by }] the revive that ended
+// it, [{ t, cheat }] a cheated death; t = seconds into the pull. Capped, type-checked, and t
+// kept inside the pull.
+const MAX_DEATHS = 24
 function cleanDeaths(v: unknown, durationMs: number) {
   if (!Array.isArray(v)) return null
   const maxT = Math.ceil(durationMs / 1000) + 1
@@ -123,7 +124,10 @@ function cleanDeaths(v: unknown, durationMs: number) {
     const t = Math.round(num(o.t))
     if (!(t >= 0 && t <= maxT)) return []
     const cheat = str(o.cheat)
-    return [cheat ? { t, cheat: cheat.slice(0, 40) } : { t }]
+    if (cheat) return [{ t, cheat: cheat.slice(0, 40) }]
+    const res = str(o.res)
+    if (res) return [{ t, res: res.slice(0, 40), by: str(o.by)?.slice(0, 40) ?? null }]
+    return [{ t }]
   })
 }
 

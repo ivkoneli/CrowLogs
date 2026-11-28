@@ -40,7 +40,8 @@ const RELEVANT_EVENTS = new Set([
   'ENCOUNTER_START',
   'ENCOUNTER_END',
   'COMBAT_LOG_VERSION', // logging (re)started — mid-fight it means the logger disconnected
-  'UNIT_DIED', // player deaths (time of death on the profile's history)
+  'UNIT_DIED', // player deaths (skulls on the log page)
+  'SPELL_RESURRECT', // battle res / Soulstone — ends a death, so a later UNIT_DIED is a new one
 ])
 // "Lust" effects — Bloodlust/Heroism/Time Warp and the equivalent pet/drum versions.
 // Keyed by spellId (string, as fields come out of the log). SPELL_CAST_SUCCESS for one
@@ -57,13 +58,17 @@ const BLOODLUST_SPELLS = new Set([
 ])
 const CAST_SPELL_ID = 9 // index of spellId in SPELL_CAST_SUCCESS
 const CAST_SPELL_NAME = 10 // index of spellName in SPELL_CAST_SUCCESS
-// Deaths. A Holy Priest's UNIT_DIED is written when Spirit of Redemption ENDS (~15 s after
-// the killing blow), so their time of death is the Spirit's cast instead. Feign Death can
-// log a UNIT_DIED for a living hunter; one within a second of the cast isn't a death.
+// Deaths. A UNIT_DIED isn't always a death: Feign Death writes one for a living hunter, and
+// this server doesn't log the Feign Death cast (9/23: Voidfliction "died" at 0:36, kept
+// shooting, and died for real at 0:41). So a UNIT_DIED only counts if the player casts
+// nothing more until they're revived (SPELL_RESURRECT on them — Rebirth, Soulstone — or
+// their own Reincarnation / Soulstone Resurrection) or the pull ends; two in a row with no
+// revive between are one death, the later. Casts only: a dead player's DoTs keep ticking.
+// A Holy Priest's UNIT_DIED is written when Spirit of Redemption ENDS (~15 s after the
+// killing blow), so their time of death is the Spirit's cast instead.
 const SPIRIT_OF_REDEMPTION = '27827'
-const FEIGN_DEATH = '5384'
 const SPIRIT_MAX_MS = 20000
-const FEIGN_MAX_MS = 1000
+const SELF_REVIVES = new Set(['21169', '95750']) // Reincarnation, Soulstone Resurrection
 // Cheated deaths: an effect that procs on what would have been the killing blow. Trial by
 // Combat (Fury) gives ~8 s, then "Gaze of the Val'kyr" kills the warrior unless they earn
 // their life back (1 of 12 in the 9/23 log did) — so the proc and the real death are both
@@ -268,7 +273,21 @@ function buildRecords({ raid, boss, difficulty, encounterID, groupSize, kill, lo
   const lusts = [] // { name, ts } — Bloodlust/Heroism/Time Warp casts this fight
   const deaths = new Map() // player name → [ts] of each death this pull (battle res → several)
   const spiritAt = new Map() // player name → last Spirit of Redemption cast
-  const feignAt = new Map() // player name → last Feign Death cast
+  const pending = new Map() // player name → ts of a UNIT_DIED not yet confirmed (see above)
+  const revives = new Map() // player name → [{ ts, res, by }] revives that ended a death
+  // `revive` (optional): { ts, res: spell name, by: caster or null for a self-res }.
+  const confirm = (name, revive = null) => {
+    const at = pending.get(name)
+    if (at == null) return
+    pending.delete(name)
+    if (at < lo || at > hi) return
+    if (!deaths.has(name)) deaths.set(name, [])
+    deaths.get(name).push(at)
+    if (revive && revive.ts <= hi) {
+      if (!revives.has(name)) revives.set(name, [])
+      revives.get(name).push(revive)
+    }
+  }
   const cheats = new Map() // player name → [{ ts, cheat }] cheated deaths this pull
   let firstActivity = null
   let lastActivity = null
@@ -301,7 +320,16 @@ function buildRecords({ raid, boss, difficulty, encounterID, groupSize, kill, lo
         continue
       }
       if (f[CAST_SPELL_ID] === SPIRIT_OF_REDEMPTION) spiritAt.set(f[2], ev.ts)
-      else if (f[CAST_SPELL_ID] === FEIGN_DEATH) feignAt.set(f[2], ev.ts)
+      // A player's own cast: revived if it's a self-res, otherwise alive after all (Feign Death).
+      if (isPlayerGuid(f[1]) && pending.has(f[2])) {
+        if (SELF_REVIVES.has(f[CAST_SPELL_ID])) confirm(f[2], { ts: ev.ts, res: f[CAST_SPELL_NAME], by: null })
+        else pending.delete(f[2])
+      }
+    }
+    if (ev.event === 'SPELL_RESURRECT') {
+      // SPELL_RESURRECT,<caster guid>,"<caster>",…,<target guid>,"<target>",…,spellId,"spell",…
+      if (isPlayerGuid(f[5])) confirm(f[6], { ts: ev.ts, res: f[10], by: f[2] === f[6] ? null : f[2] })
+      continue
     }
     if (ev.event === 'SPELL_AURA_APPLIED') {
       const cheat = CHEAT_DEATH.get(f[AURA_SPELL_ID])
@@ -317,11 +345,7 @@ function buildRecords({ raid, boss, difficulty, encounterID, groupSize, kill, lo
       const name = f[6]
       const spirit = spiritAt.get(name)
       const at = spirit != null && ev.ts - spirit >= 0 && ev.ts - spirit <= SPIRIT_MAX_MS ? spirit : ev.ts
-      if (at < lo || at > hi) continue
-      const feign = feignAt.get(name)
-      if (feign != null && ev.ts - feign >= 0 && ev.ts - feign <= FEIGN_MAX_MS) continue
-      if (!deaths.has(name)) deaths.set(name, [])
-      deaths.get(name).push(at)
+      pending.set(name, at) // replaces an earlier unconfirmed one: no revive between them
       continue
     }
     if (ev.ts < lo || ev.ts > hi) continue
@@ -390,6 +414,9 @@ function buildRecords({ raid, boss, difficulty, encounterID, groupSize, kill, lo
     }
   }
 
+  // Still dead when the pull's events run out: those deaths stand.
+  for (const name of [...pending.keys()]) confirm(name)
+
   // Encounter duration: prefer the explicit window, else first→last activity.
   const start = Number.isFinite(startMs) ? startMs : firstActivity
   const end = Number.isFinite(endMs) && endMs !== Infinity ? endMs : lastActivity
@@ -435,16 +462,20 @@ function buildRecords({ raid, boss, difficulty, encounterID, groupSize, kill, lo
         healing: p.healing,
         hps: durationSec > 0 ? Math.round(p.healing / durationSec) : 0,
         potions: p.potions,
-        // Deaths this pull, by seconds into it: { t } a death (several after a battle res),
-        // { t, cheat } a cheated death (the proc; a following death is its own entry). [] = none.
+        // Deaths this pull, by seconds into it: { t } a death, { t, res, by } the revive that
+        // ended it (by = caster, null for a self-res), { t, cheat } a cheated death (the proc;
+        // a death that follows is its own entry). [] = none.
         deaths: [
           ...(deaths.get(p.player) || []).map((ts) => ({ ts })),
+          ...(revives.get(p.player) || []),
           ...(cheats.get(p.player) || []),
         ]
           .sort((a, b) => a.ts - b.ts)
           .map((d) => {
             const t = Math.max(0, Math.round((d.ts - base) / 1000))
-            return d.cheat ? { t, cheat: d.cheat } : { t }
+            if (d.cheat) return { t, cheat: d.cheat }
+            if (d.res) return { t, res: d.res, by: d.by }
+            return { t }
           }),
         // Per-spell totals for the meter's hover breakdown (see spellList for the shape).
         spells,
