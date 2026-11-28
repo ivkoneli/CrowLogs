@@ -108,6 +108,30 @@ function RaidRankCard({ fights, bests, player, raid, difficulty, metric, spec, k
   )
 }
 
+// "1:05" — seconds into the pull, not the clock time.
+const clock = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
+
+// Small skull after the result badge when the player died on the pull; hover lists each
+// time of death (ToD, from the pull) and any cheated death (Trial by Combat, Cheat Death).
+// A cheated death they lived through gets a hollow skull. Older imports have no deaths.
+function DeathMark({ deaths }) {
+  if (!deaths?.length) return null
+  const died = deaths.some((d) => !d.cheat)
+  const lines = deaths.map((d) => (d.cheat ? `Cheated death at ${clock(d.t)} (${d.cheat})` : `ToD ${clock(d.t)}`))
+  if (!died) lines.push('Survived')
+  return (
+    <span className={`death-mark${died ? '' : ' cheated'}`} title={lines.join('\n')} aria-label={lines.join(', ')}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 2a9 9 0 0 0-5 16.5V21a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2.5A9 9 0 0 0 12 2z" />
+        <circle cx="9" cy="12" r="1.5" />
+        <circle cx="15" cy="12" r="1.5" />
+        <path d="M10 21v-2M14 21v-2" />
+      </svg>
+      {deaths.filter((d) => !d.cheat).length > 1 && <span className="death-count">{deaths.filter((d) => !d.cheat).length}</span>}
+    </span>
+  )
+}
+
 export default function PlayerPage({ fights, characters, player, onSelectBoss, onSelectLog, onSelectPlayer, onUpdateProfile, onSelectRankings }) {
   const [tab, setTab] = useState('rankings')
   // null = not picked by hand: the page opens on the hardest difficulty they have a kill on.
@@ -422,6 +446,7 @@ export default function PlayerPage({ fights, characters, player, onSelectBoss, o
                                       ) : (
                                         <span className="result-badge kill sm">Kill</span>
                                       )}
+                                      <DeathMark deaths={log.deaths} />
                                       {log.discredited && (
                                         <span
                                           className="result-badge unranked sm"

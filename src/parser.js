@@ -40,6 +40,7 @@ const RELEVANT_EVENTS = new Set([
   'ENCOUNTER_START',
   'ENCOUNTER_END',
   'COMBAT_LOG_VERSION', // logging (re)started — mid-fight it means the logger disconnected
+  'UNIT_DIED', // player deaths (time of death on the profile's history)
 ])
 // "Lust" effects — Bloodlust/Heroism/Time Warp and the equivalent pet/drum versions.
 // Keyed by spellId (string, as fields come out of the log). SPELL_CAST_SUCCESS for one
@@ -56,6 +57,24 @@ const BLOODLUST_SPELLS = new Set([
 ])
 const CAST_SPELL_ID = 9 // index of spellId in SPELL_CAST_SUCCESS
 const CAST_SPELL_NAME = 10 // index of spellName in SPELL_CAST_SUCCESS
+// Deaths. A Holy Priest's UNIT_DIED is written when Spirit of Redemption ENDS (~15 s after
+// the killing blow), so their time of death is the Spirit's cast instead. Feign Death can
+// log a UNIT_DIED for a living hunter; one within a second of the cast isn't a death.
+const SPIRIT_OF_REDEMPTION = '27827'
+const FEIGN_DEATH = '5384'
+const SPIRIT_MAX_MS = 20000
+const FEIGN_MAX_MS = 1000
+// Cheated deaths: an effect that procs on what would have been the killing blow. Trial by
+// Combat (Fury) gives ~8 s, then "Gaze of the Val'kyr" kills the warrior unless they earn
+// their life back (1 of 12 in the 9/23 log did) — so the proc and the real death are both
+// recorded. Rogues' Cheat Death procs as "Cheating Death". Read from SPELL_AURA_APPLIED,
+// which is otherwise skipped (it's a big share of a log), so only these ids get through.
+const CHEAT_DEATH = new Map([
+  ['218826', 'Trial by Combat'],
+  ['45182', 'Cheat Death'],
+])
+const CHEAT_AURA_RE = /,(?:218826|45182),"/
+const AURA_SPELL_ID = 9 // index of spellId in SPELL_AURA_APPLIED
 // Combat throughput potions (WoD "Draenic … Potion" + Legion "Potion of …"). Matched
 // by name so it survives the several spellIds the same potion can have. Mana/healing/
 // utility potions are intentionally excluded — this counts DPS/tank/heal potions.
@@ -247,6 +266,10 @@ function buildRecords({ raid, boss, difficulty, encounterID, groupSize, kill, lo
   const bossNpcs = new Set([...(BOSS_HP[encounterID]?.npcs || []), ...(BOSS_HP[encounterID]?.phase?.npcs || [])])
   const bossDamage = new Map() // npc id → damage taken
   const lusts = [] // { name, ts } — Bloodlust/Heroism/Time Warp casts this fight
+  const deaths = new Map() // player name → [ts] of each death this pull (battle res → several)
+  const spiritAt = new Map() // player name → last Spirit of Redemption cast
+  const feignAt = new Map() // player name → last Feign Death cast
+  const cheats = new Map() // player name → [{ ts, cheat }] cheated deaths this pull
   let firstActivity = null
   let lastActivity = null
 
@@ -277,6 +300,29 @@ function buildRecords({ raid, boss, difficulty, encounterID, groupSize, kill, lo
         if (inLustWindow) credit(f[1], f[2]).potions += 1
         continue
       }
+      if (f[CAST_SPELL_ID] === SPIRIT_OF_REDEMPTION) spiritAt.set(f[2], ev.ts)
+      else if (f[CAST_SPELL_ID] === FEIGN_DEATH) feignAt.set(f[2], ev.ts)
+    }
+    if (ev.event === 'SPELL_AURA_APPLIED') {
+      const cheat = CHEAT_DEATH.get(f[AURA_SPELL_ID])
+      if (cheat && isPlayerGuid(f[5]) && ev.ts >= lo && ev.ts <= hi) {
+        if (!cheats.has(f[6])) cheats.set(f[6], [])
+        cheats.get(f[6]).push({ ts: ev.ts, cheat })
+      }
+      continue
+    }
+    if (ev.event === 'UNIT_DIED') {
+      // UNIT_DIED,0000000000000000,nil,0x80000000,0x80000000,<dest guid>,"<dest name>",…
+      if (!isPlayerGuid(f[5])) continue
+      const name = f[6]
+      const spirit = spiritAt.get(name)
+      const at = spirit != null && ev.ts - spirit >= 0 && ev.ts - spirit <= SPIRIT_MAX_MS ? spirit : ev.ts
+      if (at < lo || at > hi) continue
+      const feign = feignAt.get(name)
+      if (feign != null && ev.ts - feign >= 0 && ev.ts - feign <= FEIGN_MAX_MS) continue
+      if (!deaths.has(name)) deaths.set(name, [])
+      deaths.get(name).push(at)
+      continue
     }
     if (ev.ts < lo || ev.ts > hi) continue
 
@@ -389,6 +435,17 @@ function buildRecords({ raid, boss, difficulty, encounterID, groupSize, kill, lo
         healing: p.healing,
         hps: durationSec > 0 ? Math.round(p.healing / durationSec) : 0,
         potions: p.potions,
+        // Deaths this pull, by seconds into it: { t } a death (several after a battle res),
+        // { t, cheat } a cheated death (the proc; a following death is its own entry). [] = none.
+        deaths: [
+          ...(deaths.get(p.player) || []).map((ts) => ({ ts })),
+          ...(cheats.get(p.player) || []),
+        ]
+          .sort((a, b) => a.ts - b.ts)
+          .map((d) => {
+            const t = Math.max(0, Math.round((d.ts - base) / 1000))
+            return d.cheat ? { t, cheat: d.cheat } : { t }
+          }),
         // Per-spell totals for the meter's hover breakdown (see spellList for the shape).
         spells,
         duration: durationMs,
@@ -440,7 +497,7 @@ export function createLogParser() {
     // the lines we don't use before paying for parseTimestamp + the full field split.
     const comma = rest.indexOf(',')
     const event = comma === -1 ? rest : rest.slice(0, comma)
-    if (!RELEVANT_EVENTS.has(event)) return
+    if (!RELEVANT_EVENTS.has(event) && !(event === 'SPELL_AURA_APPLIED' && CHEAT_AURA_RE.test(rest))) return
     const ts = parseTimestamp(line.slice(0, gap))
     if (Number.isNaN(ts)) return
     const fields = splitFields(rest)

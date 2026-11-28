@@ -25,6 +25,8 @@ const FIELDS = [
   'boss_pct',
   'boss_pct_of',
   'potions',
+  // Deaths + cheated deaths on the pull, by seconds into it (parser.js). Null on older imports.
+  'deaths',
   // Frozen character snapshot, written at import time (see App.jsx onImported).
   // `class` is persisted because the addon snapshot supplies it for players the armory
   // never scraped (no `characters` cache row to merge it from at read time).

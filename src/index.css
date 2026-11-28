@@ -1863,6 +1863,33 @@ img.icon-slot.trinket {
   gap: 0.6rem;
   margin-bottom: 1rem;
 }
+/* Died on the pull (profile history): hover for ToD. Hollow = cheated death, survived. */
+.death-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: 0.35rem;
+  color: #e2566b;
+  cursor: help;
+  vertical-align: middle;
+}
+.death-mark svg {
+  width: 14px;
+  height: 14px;
+}
+.death-mark svg circle {
+  fill: currentColor;
+}
+.death-mark.cheated {
+  color: #e8a33d;
+}
+.death-mark.cheated svg circle {
+  fill: none;
+}
+.death-count {
+  font-size: 0.6rem;
+  font-weight: 700;
+}
 .hist-kills-only {
   display: inline-flex;
   align-items: center;

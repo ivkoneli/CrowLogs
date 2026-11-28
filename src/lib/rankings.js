@@ -171,6 +171,7 @@ export function playerLogs(fights, player) {
       difficulty: f.difficulty,
       boss: f.boss,
       kill: f.kill,
+      deaths: Array.isArray(f.deaths) ? f.deaths : null, // null = imported before deaths were tracked
       discredited: f.discredited === true,
       discreditReason: f.discredit_reason || null,
       spec: f.spec || null,

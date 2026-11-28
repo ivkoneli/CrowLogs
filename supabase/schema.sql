@@ -36,6 +36,9 @@ create table fights (
   -- The unit boss_pct describes when it isn't the boss itself: Il'gynoth's Eye, for a wipe
   -- before the Heart phase. Null = the boss.
   boss_pct_of text,
+  -- Deaths on this pull: [{ t }] / [{ t, cheat }], t = seconds into it (parser.js).
+  -- Null on logs imported before 2026-11-28.
+  deaths jsonb,
   created_at timestamptz default now()
 );
 -- Migration for an existing fights table (run once if you created it before
@@ -47,6 +50,7 @@ create table fights (
 --   alter table fights add column if not exists kill boolean;
 --   alter table fights add column if not exists bloodlust jsonb;
 --   alter table fights add column if not exists potions int;
+--   alter table fights add column if not exists deaths jsonb;
 --   alter table fights add column if not exists ilvl int;
 --   alter table fights add column if not exists talents jsonb;
 --   alter table fights add column if not exists trinkets jsonb;

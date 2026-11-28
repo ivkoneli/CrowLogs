@@ -92,6 +92,7 @@ function sanitize(row: Record<string, unknown>) {
   out.dps = dps
   out.hps = hps
   out.potions = Math.max(num(row.potions), 0)
+  out.deaths = cleanDeaths(row.deaths, duration)
   out.hits = Math.max(num(row.hits), 0)
   out.ilvl = row.ilvl == null ? null : num(row.ilvl)
   out.encounter_id = row.encounter_id == null ? null : num(row.encounter_id) || null
@@ -108,6 +109,22 @@ function sanitize(row: Record<string, unknown>) {
   out.legendaries = cleanItems(row.legendaries)
   out.spells = cleanSpells(row.spells, damage, healing)
   return out
+}
+
+// Deaths on this pull (parser.js): [{ t }] a death, [{ t, cheat }] a cheated death, t =
+// seconds into the pull. Capped, type-checked, and t kept inside the pull.
+const MAX_DEATHS = 12
+function cleanDeaths(v: unknown, durationMs: number) {
+  if (!Array.isArray(v)) return null
+  const maxT = Math.ceil(durationMs / 1000) + 1
+  return v.slice(0, MAX_DEATHS).flatMap((d) => {
+    if (!d || typeof d !== 'object') return []
+    const o = d as Record<string, unknown>
+    const t = Math.round(num(o.t))
+    if (!(t >= 0 && t <= maxT)) return []
+    const cheat = str(o.cheat)
+    return [cheat ? { t, cheat: cheat.slice(0, 40) } : { t }]
+  })
 }
 
 // Equipped legendaries: [{ id, name, icon, ilvl, quality }], at most a handful.
