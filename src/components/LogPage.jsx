@@ -3,7 +3,7 @@ import { logSummary } from '../lib/rankings.js'
 import { formatDuration } from '../parser.js'
 import { deleteLog, discreditLog } from '../lib/store.js'
 import { isAdmin, adminToken } from '../lib/admin.js'
-import { HEROISM_ICON } from '../lib/classes.js'
+import { HEROISM_ICON, REBIRTH_ICON } from '../lib/classes.js'
 import { MeterHead, MeterRow, MetricToggle } from './Meter.jsx'
 import LogSkeleton from './LogSkeleton.jsx'
 
@@ -11,6 +11,16 @@ import LogSkeleton from './LogSkeleton.jsx'
 // Boss health left: one decimal under 10% (1.7%), whole numbers above (58%).
 const fmtPct = (p) => `${p < 10 ? p.toFixed(1) : Math.round(p)}%`
 const lustLabel = (l) => `${l.player.split('-')[0]} ${formatDuration(l.t * 1000)}`
+const short = (name) => (name || '').split('-')[0]
+
+// Combat resses on a pull, from every player's death list ({ t, res, by } entries; see
+// parser.js): Rebirth, Soulstone and the like, cast by someone else. A self-res
+// (Reincarnation) isn't a battle res and is left out. → [{ t, res, by, target }] by time.
+function combatResses(rows) {
+  const out = []
+  for (const r of rows) for (const d of r.deaths || []) if (d.res && d.by) out.push({ t: d.t, res: d.res, by: d.by, target: r.player })
+  return out.sort((a, b) => a.t - b.t)
+}
 
 // `focus` (optional) = { started }: open on the tab of the encounter with that start
 // time (unique within a log) — set by ranking/history row clicks and by shared
@@ -87,6 +97,8 @@ export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncoun
     return [...enc.rows].filter((r) => rate(r) > 0).sort((a, b) => rate(b) - rate(a))
   }, [enc, rate])
   const maxValue = rows.length ? Math.max(...rows.map(rate), 1) : 1
+  // From every row on the pull, not just the ones the active meter shows.
+  const ress = useMemo(() => (enc ? combatResses(enc.rows) : []), [enc])
 
   // No encounters resolved yet for this logId — the fights are still landing (the analyze
   // overlay just cleared, or this is a cold open from a shared link). Show the content's
@@ -188,6 +200,17 @@ export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncoun
                 {enc.bloodlust.map((l, i) => (
                   <span key={i} className="lust-cast">
                     {lustLabel(l)}
+                  </span>
+                ))}
+              </div>
+            )}
+            {ress.length > 0 && (
+              <div className="lust-hint" title="Combat resurrections (Rebirth, Soulstone, …), time into the pull">
+                <img className="lust-icon" src={REBIRTH_ICON} alt="" />
+                <span className="lust-label">Combat res</span>
+                {ress.map((c, i) => (
+                  <span key={i} className="lust-cast" title={`${c.res}: ${short(c.by)} ressed ${short(c.target)} at ${formatDuration(c.t * 1000)}`}>
+                    {formatDuration(c.t * 1000)} {short(c.by)} → {short(c.target)}
                   </span>
                 ))}
               </div>

@@ -194,6 +194,8 @@ export function classIconUrl(className) {
 
 // Bloodlust / Heroism / Time Warp marker on the log page.
 export const HEROISM_ICON = `${SPEC_ICON_BASE}ability_shaman_heroism.png`
+// Rebirth — the log page's combat res row.
+export const REBIRTH_ICON = `${SPEC_ICON_BASE}spell_nature_reincarnation.png`
 
 // Faction crest icon (the PvP achievement crests).
 export function factionIconUrl(faction) {
