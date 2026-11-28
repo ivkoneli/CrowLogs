@@ -482,47 +482,115 @@ alter table mplus_scores add column if not exists max_key smallint;
 --     prev_score (see the column). A scrape that changes nothing leaves prev_score alone,
 --     so the arrows keep showing the last update that actually moved someone.
 -- Players are keyed by their own realm (party[].realm), falling back to the board's.
-create or replace function refresh_mplus_scores() returns void
-language plpgsql security definer set search_path = public set statement_timeout = '120s' as $$
+-- ── Incremental M+ score refresh (2026-11-28) ──────────────────────────────────
+-- When a run last changed in a way that can move a score (inserted, or its party / key /
+-- time changed): refresh_mplus_scores' hourly pass recomputes only those runs' players.
+alter table mplus_runs add column if not exists touched_at timestamptz;
+create index if not exists mplus_runs_touched_idx on mplus_runs (touched_at) where touched_at is not null;
+create or replace function mplus_runs_touch() returns trigger
+language plpgsql set search_path = public as $$
 begin
-  with known as (
-    select distinct on (coalesce(nullif(p->>'realm', ''), r.realm), lower(p->>'name'), p->>'class', p->>'role')
-      coalesce(nullif(p->>'realm', ''), r.realm) as realm, lower(p->>'name') as n,
-      p->>'class' as c, p->>'role' as ro, p->>'spec' as spec
+  if tg_op = 'INSERT'
+     or (new.party, new.level, new.time_ms, new.map_id, new.medal)
+        is distinct from (old.party, old.level, old.time_ms, old.map_id, old.medal) then
+    new.touched_at := now();
+  end if;
+  return new;
+end $$;
+drop trigger if exists mplus_runs_touch on mplus_runs;
+create trigger mplus_runs_touch before insert or update on mplus_runs
+  for each row execute function mplus_runs_touch();
+
+-- p_full (the weekly full scrape, and the very first run): recompute every player.
+-- Otherwise only the players in runs touched since the last refresh. The full pass read the
+-- whole runs table and sorted ~560k party entries through temp files every hour (~27 s,
+-- hundreds of MB of disk IO) for ~100 new runs; that IO throttled the instance and timed
+-- out the site (2026-11-28). Runs are only deleted (pruned) by full scrapes, which pass p_full.
+drop function if exists refresh_mplus_scores();
+create or replace function refresh_mplus_scores(p_full boolean default false) returns void
+language plpgsql security definer set search_path = public set statement_timeout = '120s' as $$
+declare
+  v_since timestamptz;
+  v_full boolean;
+  v_names text[];
+begin
+  select refreshed_at - interval '15 minutes' into v_since from mplus_status where id = 1;
+  v_full := coalesce(p_full, false) or v_since is null;
+
+  -- 1. Spec guesses for runs Tauri Achievements hasn't matched yet (see above). Only the
+  --    players in those runs are looked up. Rewritten parties get touched_at (trigger), so
+  --    step 2 picks them up.
+  if exists (select 1 from mplus_runs r where not r.specs_matched
+             and exists (select 1 from jsonb_array_elements(r.party) p where coalesce(p->>'spec', '') = '')) then
+    with pend as (
+      select distinct lower(p->>'name') as n
+      from mplus_runs r, jsonb_array_elements(r.party) p
+      where not r.specs_matched and coalesce(p->>'spec', '') = ''
+    ),
+    known as (
+      select distinct on (coalesce(nullif(p->>'realm', ''), r.realm), lower(p->>'name'), p->>'class', p->>'role')
+        coalesce(nullif(p->>'realm', ''), r.realm) as realm, lower(p->>'name') as n,
+        p->>'class' as c, p->>'role' as ro, p->>'spec' as spec
+      from mplus_runs r, jsonb_array_elements(r.party) p
+      where r.specs_matched and coalesce(p->>'spec', '') <> ''
+        and r.members && (select array_agg(n) from pend)
+        and lower(p->>'name') in (select n from pend)
+      order by coalesce(nullif(p->>'realm', ''), r.realm), lower(p->>'name'), p->>'class', p->>'role',
+               r.day desc, r.first_seen desc
+    )
+    update mplus_runs r set party = (
+      select jsonb_agg(
+        case when coalesce(t.p->>'spec', '') = '' and k.spec is not null
+          then t.p || jsonb_build_object('spec', k.spec, 'spec_guess', true)
+          else t.p end
+        order by t.ord)
+      from jsonb_array_elements(r.party) with ordinality t(p, ord)
+      left join known k
+        on k.realm = coalesce(nullif(t.p->>'realm', ''), r.realm) and k.n = lower(t.p->>'name')
+       and k.c = t.p->>'class' and k.ro = t.p->>'role'
+    )
+    where not r.specs_matched
+      and exists (select 1 from jsonb_array_elements(r.party) p where coalesce(p->>'spec', '') = '');
+  end if;
+
+  -- 2. The players to recompute.
+  create temp table _aff (realm text, n text, primary key (realm, n)) on commit drop;
+  if not v_full then
+    insert into _aff
+    select distinct coalesce(nullif(p->>'realm', ''), r.realm), lower(p->>'name')
     from mplus_runs r, jsonb_array_elements(r.party) p
-    where r.specs_matched and coalesce(p->>'spec', '') <> ''
-    order by coalesce(nullif(p->>'realm', ''), r.realm), lower(p->>'name'), p->>'class', p->>'role',
-             r.day desc, r.first_seen desc
-  )
-  update mplus_runs r set party = (
-    select jsonb_agg(
-      case when coalesce(t.p->>'spec', '') = '' and k.spec is not null
-        then t.p || jsonb_build_object('spec', k.spec, 'spec_guess', true)
-        else t.p end
-      order by t.ord)
-    from jsonb_array_elements(r.party) with ordinality t(p, ord)
-    left join known k
-      on k.realm = coalesce(nullif(t.p->>'realm', ''), r.realm) and k.n = lower(t.p->>'name')
-     and k.c = t.p->>'class' and k.ro = t.p->>'role'
-  )
-  where not r.specs_matched
-    and exists (select 1 from jsonb_array_elements(r.party) p where coalesce(p->>'spec', '') = '');
+    where r.touched_at >= v_since and coalesce(p->>'name', '') <> ''
+    on conflict do nothing;
+    if not exists (select 1 from _aff) then
+      insert into mplus_status (id, refreshed_at) values (1, now())
+      on conflict (id) do update set refreshed_at = excluded.refreshed_at;
+      return;
+    end if;
+    select array_agg(distinct n) into v_names from _aff;
+  end if;
+
+  -- Every party entry of those players (of everyone, on a full pass).
+  create temp table _m on commit drop as
+  select coalesce(nullif(p->>'realm', ''), r.realm) as realm, lower(p->>'name') as n, p->>'name' as name,
+         p->>'class' as class, coalesce(p->>'spec', '') as spec, r.map_id, r.day, r.level, r.medal, r.time_ms,
+         mplus_run_score(r.map_id, r.level, r.time_ms) as s
+  from mplus_runs r, jsonb_array_elements(r.party) p
+  where coalesce(p->>'name', '') <> ''
+    and (v_full or r.members && v_names);
+  if v_full then
+    insert into _aff select distinct realm, n from _m on conflict do nothing;
+  else
+    delete from _m where not exists (select 1 from _aff a where a.realm = _m.realm and a.n = _m.n);
+  end if;
 
   create temp table _mplus_new on commit drop as
-  with m as (
-    select coalesce(nullif(p->>'realm', ''), r.realm) as realm, lower(p->>'name') as n, p->>'name' as name,
-           p->>'class' as class, coalesce(p->>'spec', '') as spec, r.map_id, r.day, r.level, r.medal, r.time_ms,
-           mplus_run_score(r.map_id, r.level, r.time_ms) as s
-    from mplus_runs r, jsonb_array_elements(r.party) p
-    where coalesce(p->>'name', '') <> ''
-  ),
-  ident as ( -- a player's current name spelling + class = their most recent run's
-    select distinct on (realm, n) realm, n, name, class from m order by realm, n, day desc
+  with ident as ( -- a player's current name spelling + class = their most recent run's
+    select distinct on (realm, n) realm, n, name, class from _m order by realm, n, day desc
   ),
   scoped as ( -- every run counts for the overall scope (''), and for its own spec's
-    select realm, n, ''::text as spec, map_id, level, medal, time_ms, s from m
+    select realm, n, ''::text as spec, map_id, level, medal, time_ms, s from _m
     union all
-    select realm, n, spec, map_id, level, medal, time_ms, s from m where spec <> ''
+    select realm, n, spec, map_id, level, medal, time_ms, s from _m where spec <> ''
   ),
   per as ( -- the best run per dungeon in each scope: highest score, then the faster clear
     select distinct on (realm, n, spec, map_id) realm, n, spec, map_id, level, medal, time_ms, s
@@ -541,11 +609,15 @@ begin
   join keys k on k.realm = per.realm and k.n = per.n and k.spec = per.spec
   group by per.realm, per.n, i.name, i.class, per.spec;
 
+  -- 3. When any score moves, the scores from before this update go to prev_score first.
   if exists (
-    select 1 from _mplus_new x
-    full join mplus_scores t on t.realm = x.realm and t.name_lower = x.name_lower and t.spec = x.spec
-    where x.score is distinct from t.score
-  ) then
+       select 1 from _mplus_new x
+       left join mplus_scores t on t.realm = x.realm and t.name_lower = x.name_lower and t.spec = x.spec
+       where x.score is distinct from t.score)
+     or exists (
+       select 1 from mplus_scores t join _aff a on a.realm = t.realm and a.n = t.name_lower
+       where not exists (select 1 from _mplus_new x
+                         where x.realm = t.realm and x.name_lower = t.name_lower and x.spec = t.spec)) then
     update mplus_scores set prev_score = score where prev_score is distinct from score;
   end if;
 
@@ -557,11 +629,13 @@ begin
     where (t.name, t.class, t.score, t.best, t.max_key)
       is distinct from (excluded.name, excluded.class, excluded.score, excluded.best, excluded.max_key);
 
+  -- Scopes a recomputed player no longer has (and, on a full pass, players with no runs left).
   delete from mplus_scores t
-  where not exists (
-    select 1 from _mplus_new x where x.realm = t.realm and x.name_lower = t.name_lower and x.spec = t.spec);
+  where (v_full or exists (select 1 from _aff a where a.realm = t.realm and a.n = t.name_lower))
+    and not exists (select 1 from _mplus_new x
+                    where x.realm = t.realm and x.name_lower = t.name_lower and x.spec = t.spec);
 
-  -- 3. Each score row carries its player's guild (mplus_guilds, synced by the scraper).
+  -- 4. Each score row carries its player's guild (mplus_guilds, synced by the scraper).
   update mplus_scores t set guild = x.guild
   from (
     select s.realm, s.name_lower, s.spec, g.guild
@@ -571,11 +645,11 @@ begin
   where x.realm = t.realm and x.name_lower = t.name_lower and x.spec = t.spec
     and t.guild is distinct from x.guild;
 
-  -- 4. Stamp the rebuild time for the rankings page.
+  -- 5. Stamp the rebuild time for the rankings page (and the next pass's starting point).
   insert into mplus_status (id, refreshed_at) values (1, now())
   on conflict (id) do update set refreshed_at = excluded.refreshed_at;
 end $$;
-revoke execute on function refresh_mplus_scores() from public, anon, authenticated;
+revoke execute on function refresh_mplus_scores(boolean) from public, anon, authenticated;
 
 
 -- How many players there are in each class and spec, for the rankings page's spec chart:

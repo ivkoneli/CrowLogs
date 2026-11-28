@@ -378,9 +378,12 @@ async function main() {
   // Once every board is in: after a full run the player search index is rebuilt (pruned
   // and re-keyed runs change who exists), then the score table the profile rankings read.
   // A failure leaves the previous index/scores in place.
-  for (const fn of MPLUS_FULL === '1' ? ['rebuild_mplus_players', 'refresh_mplus_scores'] : ['refresh_mplus_scores']) {
+  // An hourly run recomputes only the players in runs it added or changed; a full run (which
+  // also prunes runs) recomputes everyone.
+  const full = MPLUS_FULL === '1'
+  for (const fn of full ? ['rebuild_mplus_players', 'refresh_mplus_scores'] : ['refresh_mplus_scores']) {
     try {
-      await rpc(fn)
+      await rpc(fn, fn === 'refresh_mplus_scores' ? { p_full: full } : {})
       console.log(`${fn}: done`)
     } catch (e) {
       failed = true
