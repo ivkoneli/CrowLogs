@@ -13,6 +13,7 @@ import { TALENT_BY_ID } from './talentIcons.js'
 import { ITEM_ICONS, LEGENDARY_ICONS } from './itemIcons.js'
 import { iconUrl, specIconUrl } from './classes.js'
 import { foldPetsByOwner } from './petfold.js'
+import { difficultyFromId } from './raids.js'
 
 // WoW class token (UnitClass's second return) -> our display name.
 const CLASS_TOKEN = {
@@ -138,21 +139,84 @@ function sameEncounter(pull, fight) {
   return true // not enough info to exclude
 }
 
-// Pick the pull a fight belongs to: same boss (encounterID or name), the player must be a
-// participant, and among those the one whose start clock is nearest the fight.
+// Same difficulty? Unknown on either side (a pull opened without ENCOUNTER_START, a log
+// without markers) can't exclude.
+function sameDifficulty(pull, fight) {
+  if (pull.difficultyID == null || fight.encounterID == null || !fight.difficulty) return true
+  return difficultyFromId(pull.difficultyID) === fight.difficulty
+}
+
+// How far apart a fight and a pull started. Both clocks are month/day only, in one fixed
+// year, so the distance wraps: 12/31 23:50 to 1/1 00:10 is 20 minutes.
+const YEAR_MS = 366 * 24 * 3600 * 1000
+function clockDist(pull, fight) {
+  const d = Math.abs(clockToMs(pull.startClock) - fight.started)
+  return Math.min(d, Math.abs(YEAR_MS - d))
+}
+
+// A pull further than this from the fight is another raid night. Wide enough for an addon
+// file recorded in another timezone than the log, and for borrowing a neighbouring pull of
+// the same boss when the recorder missed one.
+const SAME_NIGHT_MS = 12 * 3600 * 1000
+const sameNight = (pull, fight) => clockDist(pull, fight) <= SAME_NIGHT_MS
+
+// Can this pull's builds describe this fight at all? Boss alone isn't enough: on 11/30 an
+// addon file holding only the 11/29 Normal clear froze those builds onto a Heroic night.
+const describes = (pull, fight) =>
+  sameEncounter(pull, fight) && sameDifficulty(pull, fight) && sameNight(pull, fight)
+
+// Pick the pull a fight belongs to: same boss, difficulty and raid night, the player must be
+// a participant, and among those the one whose start clock is nearest the fight.
 function matchPull(fight, pulls) {
   let best = null
   let bestDist = Infinity
   for (const p of pulls) {
     if (!p.participants || !p.participants[fight.guid]) continue
-    if (!sameEncounter(p, fight)) continue
-    const dist = Math.abs(clockToMs(p.startClock) - fight.started)
+    if (!describes(p, fight)) continue
+    const dist = clockDist(p, fight)
     if (dist < bestDist) {
       bestDist = dist
       best = p
     }
   }
   return best
+}
+
+// The log's raid nights the addon file doesn't (fully) cover, oldest first, for the import
+// page's warning: [{ day, difficulty, bosses, all, latest }]. `bosses` have no usable pull in
+// the file, `all` = no boss of that night does, `latest` = the log's last night (the one a
+// missed /reload loses). A night runs to 06:00, so a raid crossing midnight stays one.
+export function addonGaps(fights, addon) {
+  const nights = new Map()
+  for (const f of fights) {
+    const night = new Date(f.started - 6 * 3600 * 1000)
+    const day = `${night.getUTCMonth() + 1}/${night.getUTCDate()}`
+    const key = `${day}|${f.difficulty}`
+    let n = nights.get(key)
+    if (!n) nights.set(key, (n = { day, difficulty: f.difficulty, last: f.started, pulls: new Map() }))
+    n.last = Math.max(n.last, f.started)
+    n.pulls.set(`${f.boss}|${f.started}`, f)
+  }
+  const list = [...nights.values()].sort((a, b) => a.last - b.last)
+  const out = []
+  for (const n of list) {
+    const all = new Set()
+    const missing = new Set()
+    for (const f of n.pulls.values()) {
+      all.add(f.boss)
+      if (!addon.pulls.some((p) => p.participants && describes(p, f))) missing.add(f.boss)
+    }
+    if (missing.size) {
+      out.push({
+        day: n.day,
+        difficulty: n.difficulty,
+        bosses: [...missing],
+        all: missing.size === all.size,
+        latest: n.day === list[list.length - 1].day,
+      })
+    }
+  }
+  return out
 }
 
 // A gear set's identity: the item ids in each slot (enchants/gems/bonus ids aside).
@@ -206,8 +270,11 @@ export function freezeFromAddon(fights, addon) {
   const out = fights.map((f) => {
     if (f.pet) return f
     const pull = matchPull(f, addon.pulls)
-    // Even with no matched pull / snapshot, a confirmed addon user still counts as one.
-    if (!pull) return hasAddon(f.guid) ? { ...f, from_addon: true } : f
+    // Even with no matched pull / snapshot, a confirmed addon user still counts as one, as
+    // long as the file holds that raid night (an older file says nothing about tonight).
+    if (!pull) {
+      return hasAddon(f.guid) && addon.pulls.some((p) => sameNight(p, f)) ? { ...f, from_addon: true } : f
+    }
     let hash = pull.participants[f.guid]
     // Addons before 1.14 let a pre-pull inspect landing mid-fight replace an addon user's
     // own broadcast on that pull (an inspect has no ilvl). Use their own broadcast of the

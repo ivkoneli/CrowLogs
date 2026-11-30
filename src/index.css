@@ -2549,6 +2549,7 @@ img.icon-slot.trinket {
 
 .error,
 .success,
+.warning,
 .notice {
   margin-top: 1rem;
   padding: 0.8rem 1rem;
@@ -2563,6 +2564,17 @@ img.icon-slot.trinket {
   background: rgba(46, 204, 113, 0.12);
   border: 1px solid rgba(46, 204, 113, 0.4);
   color: #9be8bd;
+}
+/* Something will work less well than expected, e.g. an addon file missing the raid night. */
+.warning {
+  background: rgba(241, 176, 60, 0.12);
+  border: 1px solid rgba(241, 176, 60, 0.4);
+  color: #ffd79a;
+  text-align: left;
+}
+.warning ul {
+  margin: 0.4rem 0;
+  padding-left: 1.2rem;
 }
 /* Neutral/informational — e.g. "everything was already imported". Not an error, not a win. */
 .notice {

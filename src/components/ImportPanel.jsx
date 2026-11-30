@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { reportFailure } from '../lib/notify.js'
 
 // Read + parse a file on a Web Worker so a big combat log doesn't freeze the page. Resolves
@@ -250,6 +250,22 @@ export default function ImportPanel({ onImported, shared }) {
     return { players, bosses, duration }
   }, [logFile])
 
+  // Raid nights in the log the addon file doesn't cover (see addonGaps): warn before Analyze,
+  // because those players silently fall back to the armory.
+  const [gaps, setGaps] = useState([])
+  useEffect(() => {
+    let live = true
+    setGaps([])
+    if (logFile && addonFile) {
+      import('../lib/addon.js')
+        .then(({ addonGaps }) => live && setGaps(addonGaps(logFile.fights, addonFile.addon)))
+        .catch(() => {}) // only a hint; Analyze reports a failed load itself
+    }
+    return () => {
+      live = false
+    }
+  }, [logFile, addonFile])
+
   const analyze = useCallback(async () => {
     if (!logFile || analyzing) return
     setError(null)
@@ -381,7 +397,9 @@ export default function ImportPanel({ onImported, shared }) {
               ? progress?.label || 'Working…'
               : ready
                 ? addonFile
-                  ? 'Combat log + addon snapshot ready'
+                  ? gaps.length
+                    ? 'Addon snapshot doesn’t cover the whole log'
+                    : 'Combat log + addon snapshot ready'
                   : 'Add CrowLogsHelper.lua to enrich (optional)'
                 : 'Upload the required file to continue'}
           </span>
@@ -394,6 +412,20 @@ export default function ImportPanel({ onImported, shared }) {
         </div>
       )}
 
+      {gaps.length > 0 && (
+        <div className="warning" role="alert">
+          <strong>The addon file doesn’t cover this whole log.</strong> These get their builds from the armory instead:
+          <ul>
+            {gaps.map((g) => (
+              <li key={`${g.day}|${g.difficulty}`}>
+                {g.day} {g.difficulty}: {g.all ? 'no pulls in the addon file' : g.bosses.join(', ')}
+              </li>
+            ))}
+          </ul>
+          {gaps.some((g) => g.latest) &&
+            'The game only saves the addon file on /reload or logout. Type /reload in game, then pick CrowLogsHelper.lua again here.'}
+        </div>
+      )}
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}
 
