@@ -3,6 +3,7 @@ import Sidebar from './components/Sidebar.jsx'
 import ImportPanel from './components/ImportPanel.jsx'
 import HomePage from './components/HomePage.jsx'
 import MythicRankingsPage from './components/MythicRankingsPage.jsx'
+import RaidGuidesPage from './components/RaidGuidesPage.jsx'
 import BossPage from './components/BossPage.jsx'
 import PlayerPage from './components/PlayerPage.jsx'
 import LogPage from './components/LogPage.jsx'
@@ -308,6 +309,7 @@ export default function App() {
   const onSelectLog = (logId, focus = null) => navigate({ view: 'log', logId, focus })
   const onImport = () => navigate({ view: 'import' })
   const onHome = () => navigate({ view: 'home' })
+  const onGuide = (boss = null) => navigate({ view: 'guides', boss })
   // M+ rankings; `sel` = { klass, spec, realm, page, focus } (all optional).
   // `replace` rewrites the current history entry instead of adding one (typing in the
   // rankings search shouldn't leave a back-button step per keystroke).
@@ -356,12 +358,13 @@ export default function App() {
         onImport={onImport}
         onHome={onHome}
         onRankings={() => onRankings()}
+        onGuides={() => onGuide()}
       />
 
       <main
-        className={`content ${selection.view === 'boss' || selection.view === 'log' || selection.view === 'upload' || selection.view === 'player' || selection.view === 'import' || selection.view === 'home' || selection.view === 'mplus' ? 'content-wide' : ''}`}
+        className={`content ${selection.view === 'boss' || selection.view === 'log' || selection.view === 'upload' || selection.view === 'player' || selection.view === 'import' || selection.view === 'home' || selection.view === 'mplus' || selection.view === 'guides' ? 'content-wide' : ''}`}
       >
-        {loading && selection.view !== 'home' && selection.view !== 'mplus' && <div className="empty-state">Loading rankings…</div>}
+        {loading && selection.view !== 'home' && selection.view !== 'mplus' && selection.view !== 'guides' && <div className="empty-state">Loading rankings…</div>}
         {loadError && <div className="error">Couldn’t load rankings: {loadError}</div>}
 
         <ErrorBoundary resetKey={JSON.stringify(selection)}>
@@ -380,6 +383,7 @@ export default function App() {
               onSelectPlayer={onSelectPlayer}
             />
           )}
+          {selection.view === 'guides' && <RaidGuidesPage boss={selection.boss} onSelectGuide={onGuide} />}
           {!loading && selection.view === 'import' && (
             <ImportPanel onImported={onImported} shared={isShared} />
           )}

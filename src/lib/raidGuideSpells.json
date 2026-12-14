@@ -1,0 +1,770 @@
+{
+ "rot": {
+  "id": 203096,
+  "name": "Rot",
+  "icon": "spell_shadow_creepingplague",
+  "desc": "Inflicting X Plague damage to all allies within X yards every X sec for X sec. Upon expiring, the corruption bursts from the target creating areas of Infested Ground."
+ },
+ "volatileRot": {
+  "id": 204463,
+  "name": "Volatile Rot",
+  "icon": "ability_rogue_deviouspoisons",
+  "desc": "Inflicts up to X Plague damage to all allies after X sec. Allies farther from the detonation take less damage. In addition, the explosion also forms several patches of Infested Ground."
+ },
+ "infestedBreath": {
+  "id": 202977,
+  "name": "Infested Breath",
+  "icon": "spell_nature_insect_swarm2",
+  "desc": "Nythendra breathes clouds of poisonous insects inflicting X Plague damage every sec for X sec. In addition, the breath corrupts the area creating pockets of Infested Ground."
+ },
+ "heartOfSwarm": {
+  "id": 203552,
+  "name": "Heart of the Swarm",
+  "icon": "spell_shadow_carrionswarm",
+  "desc": "At 0 Energy, Nythendra's form collapses and over X sec her influence periodically causes an insect to swell and cast Burst of Corruption X times before dying."
+ },
+ "infested": {
+  "id": 204504,
+  "name": "Infested",
+  "icon": "spell_nature_removedisease",
+  "desc": "Players hit with any source of Plague damage gain a stack of Infested that inflicts X Plague damage every 2 sec. This effect stacks."
+ },
+ "infestedMind": {
+  "id": 205043,
+  "name": "Infested Mind",
+  "icon": "ability_garrosh_touch_of_yshaarj",
+  "desc": "Nythendra's corruption takes control of all players with X or more stacks of Infested, causing them to periodically cast Spread Infestation. Dealing sufficient damage to the mind-controlled player will break the effect."
+ },
+ "burstOfCorruption": {
+  "id": 203646,
+  "name": "Burst of Corruption",
+  "icon": "spell_shadow_deathcoil",
+  "desc": "Inflicts X Plague damage to all players within X yards. In addition, the toxic residue increases the damage of Burst of Corruption by X% for X sec. This effect stacks."
+ },
+ "infestedGround": {
+  "id": 203045,
+  "name": "Infested Ground",
+  "icon": "spell_shadow_plaguecloud",
+  "desc": "Creates an area of corruption that inflicts X Plague damage every X sec to anyone within the area."
+ },
+ "shockwave": {
+  "id": 46968,
+  "name": "Shockwave",
+  "icon": "ability_warrior_shockwave",
+  "desc": "Sends a wave of force in a frontal cone, causing X damage and stunning all enemies within X yards for X sec."
+ },
+ "heroicLeap": {
+  "id": 6544,
+  "name": "Heroic Leap",
+  "icon": "ability_heroicleap",
+  "desc": "Leap through the air toward a target location, slamming down with destructive force to deal X Physical damage to all enemies within X yards."
+ },
+ "barkskin": {
+  "id": 22812,
+  "name": "Barkskin",
+  "icon": "spell_nature_stoneclawtotem",
+  "desc": "Your skin becomes as tough as bark, reducing all damage you take by X% and preventing damage from delaying your spellcasts. Lasts X sec. Usable while stunned, frozen, incapacitated, feared, or asleep, and in all shapeshift forms."
+ },
+ "ams": {
+  "id": 48707,
+  "name": "Anti-Magic Shell",
+  "icon": "spell_shadow_antimagicshell",
+  "desc": "Surrounds you in an Anti-Magic Shell for X sec, absorbing up to X magic damage and preventing application of harmful magical effects. Damage absorbed generates Runic Power."
+ },
+ "shieldWall": {
+  "id": 871,
+  "name": "Shield Wall",
+  "icon": "ability_warrior_shieldwall",
+  "desc": "Reduces all damage you take by X% for X sec."
+ },
+ "bloodlust": {
+  "id": 2825,
+  "name": "Bloodlust",
+  "icon": "spell_nature_bloodlust",
+  "desc": "Increases haste by X% for all party and raid members for X sec. Allies receiving this effect will become Sated and unable to benefit from Bloodlust or Time Warp again for X sec."
+ },
+ "heroism": {
+  "id": 32182,
+  "name": "Heroism",
+  "icon": "ability_shaman_heroism",
+  "desc": "Increases haste by X% for all party and raid members for X sec. Allies receiving this effect will become Exhausted and unable to benefit from Heroism or Time Warp again for X sec."
+ },
+ "timeWarp": {
+  "id": 80353,
+  "name": "Time Warp",
+  "icon": "ability_mage_timewarp",
+  "desc": "Warp the flow of time, increasing haste by X% for all party and raid members for X sec. Allies will be unable to benefit from Bloodlust, Heroism, or Time Warp again for X sec."
+ },
+ "overwhelm": {
+  "id": 197943,
+  "name": "Overwhelm",
+  "icon": "ability_warrior_shieldbreak",
+  "desc": "Ursoc overwhelms a player's defenses, inflicting X Physical damage. This increases Physical damage taken by X% and increases damage taken by Rend Flesh by X% for X sec. This effect stacks."
+ },
+ "rendFlesh": {
+  "id": 197942,
+  "name": "Rend Flesh",
+  "icon": "spell_druid_bloodythrash",
+  "desc": "Ursoc viciously rends a player, inflicting X Physical damage and an additional X Physical damage every X sec for X sec."
+ },
+ "focusedGaze": {
+  "id": 198006,
+  "name": "Focused Gaze",
+  "icon": "spell_druid_bearhug",
+  "desc": "Ursoc focuses his gaze upon a player, charging them after X sec and striking them with Trampling Slam. Upon reaching his destination, Ursoc strikes all players with Barreling Impact."
+ },
+ "barrelingImpact": {
+  "id": 198109,
+  "name": "Barreling Impact",
+  "icon": "6bf_explosive_shard",
+  "desc": "When Ursoc reaches his marked target, he inflicts X Physical damage to all players. This effect is reduced by each player Ursoc has charged through."
+ },
+ "momentum": {
+  "id": 198108,
+  "name": "Momentum",
+  "icon": "ability_creature_cursed_04",
+  "desc": "Ursoc charges through any players to his target, inflicting X Physical damage to all targets in his path and knocking them back. These players suffer X% increased damage from Momentum for X sec."
+ },
+ "roaringCacophony": {
+  "id": 197969,
+  "name": "Roaring Cacophony",
+  "icon": "spell_shadow_shadetruesight",
+  "desc": "Releases a mighty roar, inflicting X Physical damage divided evenly among all players within X yds."
+ },
+ "nightmarishCacophony": {
+  "id": 197980,
+  "name": "Nightmarish Cacophony",
+  "icon": "spell_shadow_shadetruesight",
+  "desc": "Whenever Ursoc roars, he leaves behind a Nightmare Image. On subsequent Ursoc roars, the Nightmare Image also releases a mighty roar, inflicting X Shadow damage divided evenly among all players within X yds. This effect causes players to run in fear for X sec."
+ },
+ "miasma": {
+  "id": 205611,
+  "name": "Miasma",
+  "icon": "spell_shadow_soulleech",
+  "desc": "Nightmare Images project a zone of miasma 20 yds around themselves, inflicting X Shadow damage every X sec to players caught within."
+ },
+ "bloodFrenzy": {
+  "id": 198388,
+  "name": "Blood Frenzy",
+  "icon": "ability_deathwing_assualtaspects",
+  "desc": "Ursoc enters a mighty rage at 30% health remaining, increasing attack speed by X% and damage done by X%."
+ },
+ "tramplingSlam": {
+  "id": 199237,
+  "name": "Trampling Slam",
+  "icon": "inv_ore_blackrock_nugget",
+  "desc": "Ursoc inflicts X Physical damage to the target. This damage is reduced the further away the target is from Ursoc."
+ },
+ "painSuppression": {
+  "id": 33206,
+  "name": "Pain Suppression",
+  "icon": "spell_holy_painsupression",
+  "desc": "Reduces all damage taken by a friendly target by X% for X sec. Castable while stunned."
+ },
+ "survivalInstincts": {
+  "id": 61336,
+  "name": "Survival Instincts",
+  "icon": "ability_druid_tigersroar",
+  "desc": "Reduces all damage you take by X% for X sec."
+ },
+ "feint": {
+  "id": 1966,
+  "name": "Feint",
+  "icon": "ability_rogue_feint",
+  "desc": "Performs an evasive maneuver, reducing damage taken from area-of-effect attacks by X% for X sec."
+ },
+ "blur": {
+  "id": 198589,
+  "name": "Blur",
+  "icon": "ability_demonhunter_blur",
+  "desc": "Reduces all damage taken by X% for X sec."
+ },
+ "rebirth": {
+  "id": 20484,
+  "name": "Rebirth",
+  "icon": "spell_nature_reincarnation",
+  "desc": "Returns the spirit to the body, restoring a dead target to life with X% health and at least X% mana. Castable in combat."
+ },
+ "markYsondre": {
+  "id": 203102,
+  "name": "Mark of Ysondre",
+  "icon": "inv_misc_head_dragon_green_nightmare",
+  "desc": "Ysondre periodically marks all players within X yds, inflicting X Shadow damage every X sec for X sec. Upon reaching 10 stacks, the target is afflicted with Slumbering Nightmare and stunned for X sec."
+ },
+ "markEmeriss": {
+  "id": 203125,
+  "name": "Mark of Emeriss",
+  "icon": "inv_misc_head_dragon_blue_nightmare",
+  "desc": "Emeriss periodically marks all players within X yds, inflicting X Shadow damage every X sec for X sec. Upon reaching 10 stacks, the target is afflicted with Slumbering Nightmare and stunned for X sec."
+ },
+ "markLethon": {
+  "id": 203124,
+  "name": "Mark of Lethon",
+  "icon": "inv_misc_head_dragon_bronze_nightmare",
+  "desc": "Lethon periodically marks all players within X yds, inflicting X Shadow damage every X sec for X sec. Upon reaching 10 stacks, the target is afflicted with Slumbering Nightmare and stunned for X sec."
+ },
+ "markTaerar": {
+  "id": 203121,
+  "name": "Mark of Taerar",
+  "icon": "inv_misc_head_dragon_black_nightmare",
+  "desc": "Taerar periodically marks all players within X yds, inflicting X Shadow damage every X sec for X sec. Upon reaching 10 stacks, the target is afflicted with Slumbering Nightmare and stunned for X sec."
+ },
+ "nightmareBloom": {
+  "id": 203690,
+  "name": "Nightmare Bloom",
+  "icon": "ability_priest_voidentropy",
+  "desc": "Every 3 sec, inflicts X Shadow damage to players standing within the Nightmare Bloom. If no players stand upon the bloom, instead it periodically releases a Dread Horror."
+ },
+ "volatileInfection": {
+  "id": 203787,
+  "name": "Volatile Infection",
+  "icon": "spell_holy_harmundeadaura",
+  "desc": "An infection burns within the target, inflicting X Nature damage to the target and all players within X yds every X sec for X sec. Emeriss uses this ability while grounded."
+ },
+ "essenceOfCorruption": {
+  "id": 205298,
+  "name": "Essence of Corruption",
+  "icon": "inv_misc_slime_02",
+  "desc": "Essences of corruption periodically spawn around Emeriss. Emeriss uses this ability while grounded."
+ },
+ "defiledSpirit": {
+  "id": 203766,
+  "name": "Call Defiled Spirit",
+  "icon": "ability_priest_auspiciousspirits",
+  "desc": "Calls forth a defiled druid spirit from the nightmare, which roots players and then detonates."
+ },
+ "defiledVines": {
+  "id": 203770,
+  "name": "Defiled Vines",
+  "icon": "spell_nature_stranglevines",
+  "desc": "Defiled roots snake out of the ground, immobilizing all players within X yds."
+ },
+ "gloom": {
+  "id": 205870,
+  "name": "Gloom",
+  "icon": "inv_icon_shadowcouncilorb_purple",
+  "desc": "Lethon causes nightmares to periodically fall from above, inflicting X Shadow damage to players within X yds of the impact area. Lethon uses this ability while grounded."
+ },
+ "siphonSpirit": {
+  "id": 203888,
+  "name": "Siphon Spirit",
+  "icon": "spell_shadow_auraofdarkness",
+  "desc": "Lethon pulls a soul fragment out of players, drawing them in towards himself. When the spirit reaches Lethon, it heals both him and Ysondre for X health. Lethon uses this ability while grounded."
+ },
+ "darkOffering": {
+  "id": 203896,
+  "name": "Dark Offering",
+  "icon": "spell_shadow_auraofdarkness",
+  "desc": "The siphoned spirit sacrifices itself upon reaching Lethon, healing Ysondre and Lethon for X health."
+ },
+ "seepingFog": {
+  "id": 205341,
+  "name": "Seeping Fog",
+  "icon": "spell_nature_sleep",
+  "desc": "Nightmare fog seeps out from Taerar. If a player comes into contact with the fog, that player is put to sleep for X sec and suffers X Nature damage every X sec for the duration. Taerar uses this ability while grounded."
+ },
+ "shadesOfTaerar": {
+  "id": 204100,
+  "name": "Shades of Taerar",
+  "icon": "spell_fire_sealoffire",
+  "desc": "Taerar splits his essence into two images of himself. These images have less health and do less damage, but share some of his same abilities. Taerar uses this ability while grounded."
+ },
+ "bellowingRoar": {
+  "id": 204078,
+  "name": "Bellowing Roar",
+  "icon": "spell_shadow_charm",
+  "desc": "Taerar releases a mighty dragon roar, causing all players to run in fear for X sec. Taerar uses this ability while flying."
+ },
+ "corruptedBreath": {
+  "id": 203028,
+  "name": "Corrupted Breath",
+  "icon": "spell_shadow_blackplague",
+  "desc": "Breathes out corruption in a frontal spray, inflicting X Plague damage to players within X yds."
+ },
+ "tailLash": {
+  "id": 204122,
+  "name": "Tail Lash",
+  "icon": "inv_misc_monsterscales_04",
+  "desc": "Inflicts X Physical damage to players behind the caster, knocking them back."
+ },
+ "shadowBurst": {
+  "id": 204040,
+  "name": "Shadow Burst",
+  "icon": "inv_elemental_mote_shadow01",
+  "desc": "Targets a player for a burst of energy. After X sec, shadow magic spreads to the three players nearest to that target, inflicting X Shadow damage every X sec and reducing movement speed by X% for X sec. This effect stacks. Lethon uses this ability while flying."
+ },
+ "barrage": {
+  "id": 120360,
+  "name": "Barrage",
+  "icon": "ability_hunter_rapidregeneration",
+  "desc": "Rapidly fires a spray of shots for X sec, dealing an average of X Physical damage to all nearby enemies in front of you. Usable while moving. Deals reduced damage beyond X targets."
+ },
+ "misdirection": {
+  "id": 34477,
+  "name": "Misdirection",
+  "icon": "ability_hunter_misdirection",
+  "desc": "Misdirects all threat you cause to the targeted party or raid member, beginning with your next attack within X sec and lasting for X sec."
+ },
+ "blessingOfFreedom": {
+  "id": 1044,
+  "name": "Blessing of Freedom",
+  "icon": "spell_holy_sealofvalor",
+  "desc": "Blesses a party or raid member, granting immunity to movement impairing effects for X sec."
+ },
+ "massDispel": {
+  "id": 32375,
+  "name": "Mass Dispel",
+  "icon": "spell_arcane_massdispel",
+  "desc": "Dispels magic in a X yard radius, removing all harmful Magic from X friendly targets and X beneficial Magic effects from X enemy targets. Potent enough to remove Magic that is normally undispellable."
+ },
+ "necroticVenom": {
+  "id": 215443,
+  "name": "Necrotic Venom",
+  "icon": "ability_creature_poison_05",
+  "desc": "Hurls necrotic poison at random enemies that inflicts X Nature damage every X sec and places a debuff on the target that inflicts X Nature damage to nearby allies each tick. Also, each pulse leaves behind a venomous pool."
+ },
+ "webOfPain": {
+  "id": 215288,
+  "name": "Web of Pain",
+  "icon": "inv_misc_web_02",
+  "desc": "Elerethe connects two targets with a web of pain. 100% of damage done to the linked source is reflected to you. Reflected damage is increased after the targets separate beyond 20 yards from each other."
+ },
+ "painLash": {
+  "id": 215306,
+  "name": "Pain Lash",
+  "icon": "spell_holy_painsupression",
+  "desc": "Targets that run through the Web of Pain beam are inflicted with X Nature damage and are knocked back."
+ },
+ "vileAmbush": {
+  "id": 214348,
+  "name": "Vile Ambush",
+  "icon": "ability_ambush",
+  "desc": "Drops from above onto her prey, inflicting X Physical damage and knocking back all targets. Damage decreases the further targets are from the point of impact."
+ },
+ "twistingShadows": {
+  "id": 210850,
+  "name": "Twisting Shadows",
+  "icon": "ability_priest_voidentropy",
+  "desc": "The boss causes shadow tornadoes to form on random enemies. After X sec tornadoes appear at the enemy destinations that will pull nearby targets into them, inflicting X Shadow damage every X sec for X sec. While the dark winds are forming, the target can disperse Venomous Pools."
+ },
+ "venomousPool": {
+  "id": 213124,
+  "name": "Venomous Pool",
+  "icon": "ability_rogue_deviouspoisons",
+  "desc": "A venomous pool forms, inflicting X Nature damage every X sec."
+ },
+ "violentWinds": {
+  "id": 218124,
+  "name": "Violent Winds",
+  "icon": "ability_skyreach_wind",
+  "desc": "Elerethe channels violent winds at her target, pushing them away and inflicting X Shadow damage every X sec to enemies in a line in front of her. The amount of force pushing the targets away is reduced for each player in the effect and reduces the amount of stacks of Wind Burn that are applied directly to the current target."
+ },
+ "windBurn": {
+  "id": 218519,
+  "name": "Wind Burn",
+  "icon": "ability_warrior_shieldbreak",
+  "desc": "This effect increases damage taken from Violent Winds by X% per stack."
+ },
+ "rakingTalons": {
+  "id": 215582,
+  "name": "Raking Talons",
+  "icon": "ability_hunter_aspectoftheironhawk",
+  "desc": "Rakes her talons across her current target, inflicting X Shadow damage and increases damage taken from consecutive Raking Talons by X% per stack. She repeats this cast multiple times in rapid succession."
+ },
+ "razorWing": {
+  "id": 210547,
+  "name": "Razor Wing",
+  "icon": "inv_feather_05",
+  "desc": "The bird buffets its wings, hurling razor feathers that inflict X Shadow damage to targets in a cone in front of the boss."
+ },
+ "darkStorm": {
+  "id": 210948,
+  "name": "Dark Storm",
+  "icon": "ability_druid_astralstorm",
+  "desc": "Conjures a dark storm and flies to another platform. The storm inflicts X Shadow damage every X sec and the damage increases X% every X sec until targets enter the eye of the storm."
+ },
+ "shimmeringFeather": {
+  "id": 212993,
+  "name": "Shimmering Feather",
+  "icon": "inv_feather_05",
+  "desc": "Shimmering feathers fall from Elerethe's wings, granting the bearer increased jump height and the ability to leap onto spiderlings, instantly killing them."
+ },
+ "gatheringClouds": {
+  "id": 212707,
+  "name": "Gathering Clouds",
+  "icon": "ability_hunter_pet_dragonhawk",
+  "desc": "The boss flings quills at all targets for X Physical damage every X second and pushes everyone back. Gathering Clouds inflicts additional damage the further the target is from Elerethe Renferal."
+ },
+ "feedingTime": {
+  "id": 212364,
+  "name": "Feeding Time",
+  "icon": "ability_hunter_pet_spider",
+  "desc": "Elerethe ascends into the web and calls her children down to feed. While in the web, Elerethe positions herself to drop onto her unsuspecting prey with Vile Ambush."
+ },
+ "nightmareSpawn": {
+  "id": 218629,
+  "name": "Nightmare Spawn",
+  "icon": "achievement_halloween_rottenegg_01",
+  "desc": "Continuously summons egg sacs around her location that grow over time. Fully grown egg sacs release Venomous Spiderlings when popped. Elerethe will pop all grown egg sacs during Vile Ambush."
+ },
+ "nightmareExplosion": {
+  "id": 209471,
+  "name": "Nightmare Explosion",
+  "icon": "ability_ironmaidens_whirlofblood",
+  "desc": "When Nightmare Ichor are killed, they burst in an explosion of nightmare energy, inflicting X Shadow damage to nearby players. This explosion will also damage the Eye of Il'gynoth, bypassing all damage reduction and inflicting X% of the Eye's health as Shadow damage."
+ },
+ "reabsorption": {
+  "id": 212942,
+  "name": "Reabsorption",
+  "icon": "ability_deathwing_bloodcorruption_earth",
+  "desc": "If Nightmare Ichor enters the chamber with Il'gynoth's heart, it will be reabsorbed in a burst of nightmare corruption, inflicting X Shadow damage to all players."
+ },
+ "stuffOfNightmares": {
+  "id": 209915,
+  "name": "Stuff of Nightmares",
+  "icon": "spell_shadow_mindrot",
+  "desc": "The Eye of Il'gynoth takes X% reduced damage from all sources, excluding Nightmare Explosions, which deal full damage to it."
+ },
+ "spewCorruption": {
+  "id": 208929,
+  "name": "Spew Corruption",
+  "icon": "spell_shadow_soulleech",
+  "desc": "Corruptor Tentacles spew corruption onto nearby players, inflicting X Shadow damage and causing them to create a pool of Nightmare Corruption every X sec. for X sec."
+ },
+ "deathglareMindFlay": {
+  "id": 208697,
+  "name": "Mind Flay",
+  "icon": "spell_shadow_mindflay",
+  "desc": "Assault the target's mind with Shadow energy, inflicting X Shadow damage every X sec. for X sec."
+ },
+ "eyeOfFate": {
+  "id": 210984,
+  "name": "Eye of Fate",
+  "icon": "sha_inv_elemental_primal_shadow_nightmare",
+  "desc": "Inflicts X Shadow damage in a line in front of the Nightmare Horror, and increases damage taken from Eye of Fate by X% for X sec. This effect stacks."
+ },
+ "groundSlam": {
+  "id": 208689,
+  "name": "Ground Slam",
+  "icon": "achievement_boss_yoggsaron_01",
+  "desc": "Slams the ground in the direction of a targeted player, inflicting X Physical damage to all players in a line and knocking them back."
+ },
+ "nightmarishFury": {
+  "id": 215234,
+  "name": "Nightmarish Fury",
+  "icon": "inv_knife_1h_430oldgod_c_02",
+  "desc": "A relentless flurry of attacks on the tentacle's primary target every X sec. for X sec, each inflicting X Physical damage."
+ },
+ "deathBlossom": {
+  "id": 215761,
+  "name": "Death Blossom",
+  "icon": "spell_druid_massentanglement_nightmare",
+  "desc": "Creates a Death Blossom at a location. After X sec., it will detonate, inflicting X Shadow damage to any players standing on the blossom, and increasing their movement speed by X% for X sec. If no player is affected by the Death Blossom's detonation, it will explode over a large area, infecting all players with Dispersed Spores."
+ },
+ "cursedBlood": {
+  "id": 215128,
+  "name": "Cursed Blood",
+  "icon": "spell_deathknight_bloodtap",
+  "desc": "Infects players' blood with nightmare energy, inflicting X Shadow damage every X sec. for X sec. When this effect ends, the player will detonate, inflicting X Shadow damage to players within X yards."
+ },
+ "darkReconstitution": {
+  "id": 210781,
+  "name": "Dark Reconstitution",
+  "icon": "sha_ability_rogue_envelopingshadows_nightmare",
+  "desc": "Il'gynoth gathers psychic energy, unleashing it to reseal his lair, killling all players who remain inside, and regrowing the Eye of Il'gynoth."
+ },
+ "finalTorpor": {
+  "id": 223121,
+  "name": "Final Torpor",
+  "icon": "sha_ability_rogue_envelopingshadows_nightmare",
+  "desc": "After growing tired of battle, Il'gynoth will gather the energies of the Nightmare to burn out the minds of any living thing in the area, instantly killing it."
+ },
+ "violentBloodburst": {
+  "id": 215971,
+  "name": "Violent Bloodburst",
+  "icon": "spell_shadow_bloodboil",
+  "desc": "Cursed blood pools around the Heart of Il'gynoth, creating growing pools of Shadow Corruption."
+ },
+ "spiritLink": {
+  "id": 98008,
+  "name": "Spirit Link Totem",
+  "icon": "spell_shaman_spiritlink",
+  "desc": "Summons a totem at the target location for X sec, which reduces damage taken by all party and raid members within X yards by X%. Immediately and every X sec, the health of all affected players is redistributed evenly."
+ },
+ "healingTide": {
+  "id": 108280,
+  "name": "Healing Tide Totem",
+  "icon": "ability_shaman_healingtide",
+  "desc": "Summons a totem at your feet for X sec, which pulses every X sec, healing all party or raid members within X yards for X. Healing reduced beyond X targets."
+ },
+ "pwBarrier": {
+  "id": 62618,
+  "name": "Power Word: Barrier",
+  "icon": "spell_holy_powerwordbarrier",
+  "desc": "Summons a holy barrier to protect all allies at the target location for X sec, reducing all damage taken by X% and preventing damage from delaying spellcasting."
+ },
+ "ravager": {
+  "id": 152277,
+  "name": "Ravager",
+  "icon": "warrior_talent_icon_ravager",
+  "desc": "Throws a whirling weapon at the target location that hits all enemies within 8 yards every second for 7 sec (Legion warrior talent)."
+ },
+ "volley": {
+  "id": 194386,
+  "name": "Volley",
+  "icon": "ability_hunter_rapidkilling",
+  "desc": "Your auto shots also hit all enemies near the target, costing Focus (Legion hunter talent)."
+ },
+ "stampedingRoar": {
+  "id": 106898,
+  "name": "Stampeding Roar",
+  "icon": "spell_druid_stampedingroar_cat",
+  "desc": "Shift into Bear Form and let loose a wild roar, increasing the movement speed of all friendly players within X yards by X% for X sec."
+ },
+ "sprint": {
+  "id": 2983,
+  "name": "Sprint",
+  "icon": "ability_rogue_sprint",
+  "desc": "Increases your movement speed by X% for X sec. Usable while stealthed."
+ },
+ "creepingNightmares": {
+  "id": 210279,
+  "name": "Creeping Nightmares",
+  "icon": "ability_warlock_eradication",
+  "desc": "Cenarius' corruption is causing Creeping Nightmares which inflicts X Shadow damage and increases Creeping Nightmares damage taken by X%. This effect stacks."
+ },
+ "nightmareBrambles": {
+  "id": 210290,
+  "name": "Nightmare Brambles",
+  "icon": "spell_druid_massentanglement_nightmare",
+  "desc": "Summons a Bramble Swarm that creates Nightmare Brambles every X sec. Coming in contact with Nightmare Brambles will trigger them, rooting the target and inflicting X Shadow damage every X seconds."
+ },
+ "forcesOfNightmare": {
+  "id": 212726,
+  "name": "Forces of Nightmare",
+  "icon": "sha_spell_shadow_shadesofdarkness_nightmare",
+  "desc": "Calling the Forces of Nightmare to aid Cenarius. If not Cleansed, an Ally of Nightmare will spawn after X sec."
+ },
+ "cleansedGround": {
+  "id": 212681,
+  "name": "Cleansed Ground",
+  "icon": "spell_nature_protectionformnature",
+  "desc": "Cleansed Ground grants immunity to Creeping Nightmares for players standing within the ground. The protected area of the Cleansed Ground will shrink over time as more players stand within it or when a player with stacks of Creeping Nightmares enters it."
+ },
+ "cleansingGround": {
+  "id": 214249,
+  "name": "Cleansing Ground",
+  "icon": "ability_druid_flourish",
+  "desc": "Malfurion will choose to Cleanse the largest clump of players instantly cleansing all stacks of Creeping Nightmares from players within X yards of the target."
+ },
+ "desiccatingStomp": {
+  "id": 211073,
+  "name": "Desiccating Stomp",
+  "icon": "sha_spell_fire_blueflamering_nightmare",
+  "desc": "Desiccating Stomp inflicts X Shadow damage split among all enemies within X yards. If no enemies are damaged by Desiccating Stomp it causes Desiccation."
+ },
+ "rottenBreath": {
+  "id": 211192,
+  "name": "Rotten Breath",
+  "icon": "sha_ability_mage_firestarter_nightmare",
+  "desc": "The Rotten Drake will turn to face a random enemy and continuously inflict X Shadow damage every X sec to enemies in front of the Rotten Drake for X sec."
+ },
+ "scornedTouch": {
+  "id": 211471,
+  "name": "Scorned Touch",
+  "icon": "sha_spell_fire_blueimmolation_nightmare",
+  "desc": "Inflicts X Shadow damage and and reduces movement speed by X% and spreads Scorned Touch to enemies within X yards."
+ },
+ "nightmareJavelin": {
+  "id": 211498,
+  "name": "Nightmare Javelin",
+  "icon": "inv_polearm_2h_pvpdraenors2_d_01",
+  "desc": "The Twisted Sister throws a Nightmare Javelin at a random enemy inflicting X Shadow damage every X sec for X sec to enemies within X yards of the target."
+ },
+ "spearOfNightmares": {
+  "id": 214529,
+  "name": "Spear of Nightmares",
+  "icon": "sha_inv_elemental_primal_shadow_nightmare",
+  "desc": "Inflicts X Physical damage, and increases damage taken from Spear of Nightmares by X% for X sec. Nightmares spawn at the target location and the size of the area is increased based on the damage taken from Spear of Nightmares. This effect stacks."
+ },
+ "beastsOfNightmare": {
+  "id": 214876,
+  "name": "Beasts of Nightmare",
+  "icon": "sha_spell_shadow_shadesofdarkness_nightmare",
+  "desc": "Cenarius calls in a wave of Beasts of Nightmare. These Beasts cause Gripping Fog, inflicting X Shadow damage every X sec to enemies that are near them."
+ },
+ "entanglingNightmares": {
+  "id": 214505,
+  "name": "Entangling Nightmares",
+  "icon": "sha_spell_warlock_demonsoul_nightmare",
+  "desc": "Cenarius engulfs Malfurion in Nightmare Roots, stunning him and inflicting Shadow damage every X sec. The Nightmare Roots can be removed from Malfurion by destroying them."
+ },
+ "dreadThorns": {
+  "id": 210346,
+  "name": "Aura of Dread Thorns",
+  "icon": "sha_ability_warrior_bloodnova_nightmare",
+  "desc": "Grants nearby allies Dread Thorns, reflecting X% of damage dealt back at the target."
+ },
+ "destructiveNightmares": {
+  "id": 210619,
+  "name": "Destructive Nightmares",
+  "icon": "sha_inv_elemental_primal_shadow_nightmare",
+  "desc": "When the Corrupted Wisp reaches an enemy it will inflict X Shadow damage to enemies within X yards and searches for a new enemy to attack."
+ },
+ "nightmareBlast": {
+  "id": 213162,
+  "name": "Nightmare Blast",
+  "icon": "sha_inv_elemental_primal_shadow_nightmare",
+  "desc": "Inflicts X Shadow damage, and increases damage taken from Nightmare Blast by X% for X sec to enemies X yards in front of Cenarius. This effect stacks."
+ },
+ "devotionAura": {
+  "id": 183425,
+  "name": "Devotion Aura",
+  "icon": "spell_holy_devotionaura",
+  "desc": "Reduces damage taken by party and raid members near the paladin; Aura Mastery makes it much stronger for a few seconds."
+ },
+ "tranquility": {
+  "id": 740,
+  "name": "Tranquility",
+  "icon": "spell_nature_tranquility",
+  "desc": "Heals all allies within X yards for X over X sec. Healing decreased beyond X targets. Roots form around you while channeling, absorbing up to X% of your health in damage and preventing knockbacks."
+ },
+ "innervate": {
+  "id": 29166,
+  "name": "Innervate",
+  "icon": "spell_nature_lightning",
+  "desc": "Infuse a friendly healer with energy, causing them to regenerate X% of their maximum mana over X sec."
+ },
+ "cloakOfShadows": {
+  "id": 31224,
+  "name": "Cloak of Shadows",
+  "icon": "spell_shadow_nethercloak",
+  "desc": "Provides a moment of magic immunity, instantly removing all harmful spell effects. The cloak lingers, causing you to resist harmful spells for X sec."
+ },
+ "aspectOfTheTurtle": {
+  "id": 186265,
+  "name": "Aspect of the Turtle",
+  "icon": "ability_hunter_pet_turtle",
+  "desc": "Causes all spells and attacks to miss and reduces all damage you take by X% for X sec, but you cannot attack."
+ },
+ "divineShield": {
+  "id": 642,
+  "name": "Divine Shield",
+  "icon": "spell_holy_divineshield",
+  "desc": "Grants immunity to all damage, harmful effects, knockbacks and forced movement effects for X sec. Cannot be used if you have Forbearance. Causes Forbearance for X sec."
+ },
+ "healthstone": {
+  "id": 6262,
+  "name": "Healthstone",
+  "icon": "warlock_ healthstone",
+  "desc": "Instantly restores X% health."
+ },
+ "dreamSimulacrum": {
+  "id": 206005,
+  "name": "Dream Simulacrum",
+  "icon": "ability_xavius_dreamsimulacrum",
+  "desc": "The target enters a state of intense dreaming that creates a dream construct in the real world, protecting the player from Corruption: Madness. All corruption and damage taken by the simulacrum is removed upon waking up."
+ },
+ "nightmareBlades": {
+  "id": 206656,
+  "name": "Nightmare Blades",
+  "icon": "ability_xavius_nightmareblades",
+  "desc": "A wall of blades erupts from the ground inflicting X Physical damage to anyone in the area and knocking them back. This damage ignores armor."
+ },
+ "manifestCorruption": {
+  "id": 210264,
+  "name": "Manifest Corruption",
+  "icon": "sha_ability_rogue_envelopingshadows_nightmare",
+  "desc": "Xavius coalesces nightmare energy to create a Corruption Horror, inflicting X Shadow damage to all enemies to all enemies in a X yd. radius."
+ },
+ "tormentingSwipe": {
+  "id": 205595,
+  "name": "Tormenting Swipe",
+  "icon": "ability_xavius_tormentingswipe",
+  "desc": "Slashes at all enemies in front of caster, inflicting X Shadow damage. Anyone hit gains X Nightmare Corruption."
+ },
+ "corruptingNova": {
+  "id": 207830,
+  "name": "Corrupting Nova",
+  "icon": "ability_xavius_corruptingnova",
+  "desc": "Inflicts X Shadow damage to all nearby enemies. Anyone hit gains X Corruption"
+ },
+ "lurkingEruption": {
+  "id": 205741,
+  "name": "Lurking Eruption",
+  "icon": "ability_xavius_tormentingdetonation",
+  "desc": "Nightmare energy erupts from below the target, summoning a Lurking Terror and inflicting X Shadow damage to all enemies in a X yd. radius."
+ },
+ "tormentingFixation": {
+  "id": 205771,
+  "name": "Tormenting Fixation",
+  "icon": "ability_fixated_state_red",
+  "desc": "The Lurking Terror selects a target to Fixate on."
+ },
+ "tormentingDetonation": {
+  "id": 205780,
+  "name": "Tormenting Detonation",
+  "icon": "ability_xavius_tormentingdetonation",
+  "desc": "The Lurking Terror explodes if it gets near an enemy, inflicting X Shadow damage and causing X Corruption to all nearby enemies."
+ },
+ "darkeningSoul": {
+  "id": 206651,
+  "name": "Darkening Soul",
+  "icon": "ability_xavius_darkeningsoul",
+  "desc": "Xavius taints the target's soul, inflicting X Shadow damage every X sec until removed. Dispelling this Darkening Soul inflicts X Shadow damage to all enemies in a X yd radius. The dispeller gains 25 Corruption and suffers Shadow damage."
+ },
+ "blackeningSoul": {
+  "id": 209158,
+  "name": "Blackening Soul",
+  "icon": "ability_xavius_blackeningsoul",
+  "desc": "Xavius blackens the target's soul, inflicting X Shadow damage every X sec until removed. Dispelling this effect triggers Blackened on the target. The dispeller gains 25 Corruption and suffers Shadow damage."
+ },
+ "bondsOfTerror": {
+  "id": 209034,
+  "name": "Bonds of Terror",
+  "icon": "ability_xavius_darkruination",
+  "desc": "Nightmare bonds tether a target to an ally, inflicting X Shadow damage every X sec. to both. Standing within 3 yards of the ally dispels the Bonds of Terror."
+ },
+ "corruptionMeteor": {
+  "id": 206369,
+  "name": "Corruption Meteor",
+  "icon": "ability_xavius_corruptionmeteor",
+  "desc": "Deals X Shadow damage and spreads X Corruption, split between all enemies."
+ },
+ "nightmareInfusion": {
+  "id": 209443,
+  "name": "Nightmare Infusion",
+  "icon": "ability_xavius_nightmareinfusion",
+  "desc": "Empowers the melee attacks of Xavius, causing them to spread X Corruption to the target for X sec."
+ },
+ "writhingDeep": {
+  "id": 226194,
+  "name": "Writhing Deep",
+  "icon": "sha_spell_shadow_shadesofdarkness_nightmare",
+  "desc": "Xavius calls into the darkness of the nightmare, summoning tentacles around him."
+ },
+ "callOfNightmares": {
+  "id": 205588,
+  "name": "Call of Nightmares",
+  "icon": "sha_spell_shadow_shadesofdarkness_nightmare",
+  "desc": "Xavius calls into the darkness of the nightmare, drawing forth Inconceivable Horrors to empower him."
+ },
+ "corruptingDesolation": {
+  "id": 206323,
+  "name": "Corrupting Desolation",
+  "icon": "ability_mage_livingbomb",
+  "desc": "Xavius creates Orbs of Nightmare that build in power until exploding after X sec, inflicting X Shadow damage and spreading X Corruption to all enemies. Stepping into the Orb inflicts X Shadow damage and spreading X Corruption to the target, but consumes the Orb without it exploding."
+ },
+ "blessingOfProtection": {
+  "id": 1022,
+  "name": "Blessing of Protection",
+  "icon": "spell_holy_sealofprotection",
+  "desc": "Blesses a party or raid member, granting immunity to Physical damage and harmful effects for X sec. Cannot be used on a target with Forbearance. Causes Forbearance for X sec."
+ },
+ "iceBlock": {
+  "id": 45438,
+  "name": "Ice Block",
+  "icon": "spell_frost_frost",
+  "desc": "Encases you in a block of ice, protecting you from all attacks and damage for X sec, but during that time you cannot attack, move, or cast spells. Causes Hypothermia, preventing you from recasting Ice Block for X sec."
+ }
+}

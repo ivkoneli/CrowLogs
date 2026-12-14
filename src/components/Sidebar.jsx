@@ -42,7 +42,7 @@ function RaidGroup({ raid, selection, isOpen, onToggle, onSelectBoss }) {
   )
 }
 
-export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlayer, onImport, onHome, onRankings, onClose }) {
+export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlayer, onImport, onHome, onRankings, onGuides, onClose }) {
   const [query, setQuery] = useState('')
   // Current progression starts expanded; everything under "Other" starts collapsed.
   const [openRaids, setOpenRaids] = useState(() => new Set(MAIN_RAIDS.map((r) => r.name)))
@@ -125,6 +125,17 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
           🏆
         </span>
         M+ Rankings
+      </a>
+
+      <a
+        className={`nav-link ${selection?.view === 'guides' ? 'on' : ''}`}
+        href={selectionToHash({ view: 'guides' })}
+        onClick={inAppClick(() => onGuides())}
+      >
+        <span className="nav-link-icon" aria-hidden="true">
+          📜
+        </span>
+        Raid Guides
       </a>
 
       <div className="search">

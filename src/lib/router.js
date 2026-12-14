@@ -11,6 +11,7 @@
 //   #/log/<logId>             uploaded log breakdown (first encounter)
 //   #/log/<logId>/<started>   …opened on the encounter with that start time
 //   #/upload/<id>,<id>,…      the logs one upload was split into (pick one to open)
+//   #/guides[/<boss>]         raid guides (Emerald Nightmare), opened on that boss
 
 const seg = encodeURIComponent
 
@@ -28,6 +29,8 @@ export function selectionToHash(sel) {
       return `#/upload/${(sel.logIds || []).map(seg).join(',')}`
     case 'import':
       return '#/import'
+    case 'guides':
+      return sel.boss ? `#/guides/${seg(sel.boss)}` : '#/guides'
     case 'mplus': {
       // Filters, page and the highlighted player are all part of the address, so a
       // rankings view can be shared as-is. `realm` is a slug (evermoon / tauri / wod).
@@ -91,6 +94,7 @@ export function selectionFromHash(hash) {
   if (view === 'log' && a) return { view: 'log', logId: a, focus: b ? { started: b } : null }
   if (view === 'upload' && a) return { view: 'upload', logIds: a.split(',').filter(Boolean) }
   if (view === 'import') return { view: 'import' }
+  if (view === 'guides') return { view: 'guides', boss: a || null }
   return { view: 'home' }
 }
 
