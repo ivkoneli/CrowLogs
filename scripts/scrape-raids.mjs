@@ -18,7 +18,7 @@
 // Normal / Heroic / Mythic only: Tauri has no LFR. RAIDS_DEBUG=1 prints why an armory check failed.
 
 import 'dotenv/config'
-import { tauriClient, SPEC_BY_ID, parseTalentCode, trinketOf } from '../supabase/functions/_shared/tauri-kills.js'
+import { tauriClient, applyTauriKills, SPEC_BY_ID, parseTalentCode, trinketOf } from '../supabase/functions/_shared/tauri-kills.js'
 import { getAuthCookie, fetchArmory, parseSheet, parseGear, sleep, LEGENDARY_ILVL, CLASS_BY_ID, RACE_BY_ID } from './armory.mjs'
 import { matchBoss, DIFFICULTY_MAP } from '../src/lib/raids.js'
 import { foldName } from '../src/lib/rankings.js'
@@ -192,10 +192,60 @@ const legendariesOf = (gear) =>
     .map((g) => ({ id: g.id, name: g.name, icon: g.icon, ilvl: LEGENDARY_ILVL, quality: 'legendary' }))
 
 // ── MAIN ────────────────────────────────────────────────────────────────────
+// ── UPLOADED KILLS TAURI HADN'T LISTED YET ─────────────────────────────────
+// submit-log swaps an uploaded kill's numbers for Tauri's record of it, but a log uploaded
+// right after the last boss often beats Tauri to it: the kill isn't in raid-rank-encounter
+// yet, so it keeps the combat log's numbers (Mythic Xavius 2026-12-15: a WW monk 129.7M in
+// the log vs 182.3M on Tauri). Each run retries kills uploaded in the last RETRY_DAYS that
+// still have no tauri_log, and saves only those that now match. Same code as the upload
+// and scripts/tauri-kills.mjs.
+const RETRY_DAYS = 2
+async function retryUnmatchedKills(client) {
+  const since = new Date(Date.now() - RETRY_DAYS * 86_400_000).toISOString()
+  const rows = await dbAll(`fights?select=*&kill=eq.true&tauri_log=is.null&created_at=gte.${since}`, 'id')
+  const byLog = new Map()
+  for (const r of rows) {
+    if (!byLog.has(r.logid)) byLog.set(r.logid, [])
+    byLog.get(r.logid).push(r)
+  }
+  let fixed = 0
+  for (const [logid, all] of byLog) {
+    // A kill that did match leaves the players Tauri didn't list (outside the instance)
+    // without a tauri_log; they're not a missing match, so skip that kill.
+    const done0 = await db(`fights?select=boss,started&logid=eq.${encodeURIComponent(logid)}&kill=eq.true&tauri_log=not.is.null`)
+    const matchedKeys = new Set(done0.map((r) => `${r.boss}|${r.started}`))
+    const list = all.filter((r) => !matchedKeys.has(`${r.boss}|${r.started}`))
+    if (!list.length) continue
+    const { rows: next, removeIds, matched, errors } = await applyTauriKills(client, list)
+    // Only kills Tauri now has. An unmatched disconnected pull would be turned into a wipe;
+    // the upload already decided that, so leave such rows alone here.
+    const done = next.filter((r) => r.tauri_log)
+    if (errors.length) console.warn(`  retry ${logid}: ${errors.join('; ')}`)
+    if (!done.length) continue
+    // Separate pet rows of a now-matched kill: Tauri counts pets under the owner.
+    const kills = new Set(done.map((r) => `${r.boss}|${r.started}`))
+    const byId = new Map(list.map((r) => [r.id, r]))
+    const pets = removeIds.filter((id) => kills.has(`${byId.get(id)?.boss}|${byId.get(id)?.started}`))
+    console.log(`  retry ${logid}: matched ${matched.map((m) => `${m.boss} #${m.log_id}`).join(', ')} → ${done.length} row(s)`)
+    fixed += done.length
+    if (DRY) continue
+    for (let i = 0; i < done.length; i += 500) await upsert('fights', done.slice(i, i + 500), 'id')
+    if (pets.length) await db(`fights?id=in.${encodeURIComponent(inList(pets))}`, { method: 'DELETE' })
+  }
+  console.log(`Unmatched uploaded kills (last ${RETRY_DAYS} days): ${fixed} row(s) now from Tauri`)
+}
+
 async function main() {
   const client = tauriClient(TAURI_API_KEY, TAURI_API_SECRET)
   if (!client.enabled) throw new Error('Missing TAURI_API_KEY / TAURI_API_SECRET')
   const cookie = getAuthCookie()
+  // Before the seeding below, so a kill fixed here reaches the rankings this run. Its own
+  // failure (Tauri or DB hiccup) mustn't stop the scrape.
+  try {
+    await retryUnmatchedKills(client)
+  } catch (e) {
+    console.warn(`Retrying unmatched uploaded kills failed: ${e.message}`)
+  }
   // Uploaded kills → rankings (Elerethe Renferal's only source). submit-log does this on each
   // upload; this catches any it missed. First, so a Tauri outage doesn't skip it.
   if (!DRY) {
