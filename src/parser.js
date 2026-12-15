@@ -211,9 +211,21 @@ function petBase(guid) {
   return i > 0 ? guid.slice(0, i) : guid
 }
 
-// Resolve a combatant to the player it should be credited under. Pets are folded
-// into their owner (via the SPELL_SUMMON map); unmapped pets stay as themselves.
+// A summon whose owner the log named. Besides permanent pets ("Pet-") this covers
+// temporary summons, which log as "Creature-": Windwalker Storm, Earth, and Fire spirits,
+// warlock Doomguard/Infernal/Dimensional Rift tears, shaman totems, etc. Their output
+// counted for nobody until 2026-12-15 (WW monks were ~30% short of Tauri's numbers).
+function isOwnedSummon(guid, petOwners) {
+  return !!guid && !guid.startsWith('Player-') && petOwners.has(guid)
+}
+
+// Resolve a combatant to the player it should be credited under. Pets and owned summons
+// are folded into their owner (via the SPELL_SUMMON map); unmapped pets stay as themselves.
 function resolveActor(guid, name, petOwners, petBaseOwners) {
+  if (isOwnedSummon(guid, petOwners)) {
+    const owner = petOwners.get(guid)
+    return { guid: owner.guid, name: owner.name, pet: false }
+  }
   if (isPetGuid(guid)) {
     const owner = petOwners.get(guid) || petBaseOwners.get(petBase(guid))
     if (owner) return { guid: owner.guid, name: owner.name, pet: false }
@@ -358,11 +370,11 @@ function buildRecords({ raid, boss, difficulty, encounterID, groupSize, kill, lo
         const over = parseInt(f[f.length - DAMAGE_SUFFIX_LEN + 1], 10)
         if (hit > 0) bossDamage.set(npc, (bossDamage.get(npc) || 0) + hit - (over > 0 ? over : 0))
       }
-      if (!isPlayerGuid(srcGuid)) continue
+      if (!isPlayerGuid(srcGuid) && !isOwnedSummon(srcGuid, petOwners)) continue
       // Damage done to players (or their pets) isn't raid damage: friendly fire, self-damage
       // (Burning Rush), and mind-controlled raiders (Mythic Nythendra's Infested Mind) made
       // up 7–13M of some players' totals. Tauri's own kill records count NPCs only.
-      if (isPlayerGuid(f[5])) continue
+      if (isPlayerGuid(f[5]) || isOwnedSummon(f[5], petOwners)) continue
       const amount = parseInt(f[f.length - DAMAGE_SUFFIX_LEN], 10)
       if (!Number.isFinite(amount) || amount <= 0) continue
       const who = resolveActor(srcGuid, f[2], petOwners, petBaseOwners)
@@ -371,15 +383,19 @@ function buildRecords({ raid, boss, difficulty, encounterID, groupSize, kill, lo
       p.damage += amount
       p.hits += 1
       // A folded pet's hits are labelled with its name; an unmapped pet row is its own actor.
-      const petName = isPetGuid(srcGuid) && !who.pet ? f[2] : null
+      const petName = who.guid !== srcGuid ? f[2] : null
       if (ev.event === 'SWING_DAMAGE') tally(p.dmgSpells, MELEE.id, MELEE.name, MELEE.school, petName, amount)
       else tally(p.dmgSpells, f[SPELL_ID], f[SPELL_NAME], f[SPELL_SCHOOL], petName, amount)
       tallyTarget(p.dmgTargets, f[5], f[6], amount)
-      if (firstActivity === null) firstActivity = ev.ts
-      lastActivity = ev.ts
+      // Pull start/end stay keyed to players and pets as before temporary summons counted:
+      // `started` is part of every fight id, so a re-import must land on the same ids.
+      if (srcGuid === who.guid || isPetGuid(srcGuid)) {
+        if (firstActivity === null) firstActivity = ev.ts
+        lastActivity = ev.ts
+      }
     } else if (HEAL_EVENTS.has(ev.event)) {
       const srcGuid = f[1]
-      if (!isPlayerGuid(srcGuid)) continue
+      if (!isPlayerGuid(srcGuid) && !isOwnedSummon(srcGuid, petOwners)) continue
       const amount = parseInt(f[f.length - HEAL_AMOUNT_FROM_END], 10)
       const overheal = parseInt(f[f.length - HEAL_OVERHEAL_FROM_END], 10) || 0
       const effective = (Number.isFinite(amount) ? amount : 0) - overheal
@@ -388,13 +404,15 @@ function buildRecords({ raid, boss, difficulty, encounterID, groupSize, kill, lo
       const p = credit(who.guid, who.name)
       if (who.pet) p.pet = true
       p.healing += effective
-      tally(p.healSpells, f[SPELL_ID], f[SPELL_NAME], f[SPELL_SCHOOL], isPetGuid(srcGuid) && !who.pet ? f[2] : null, effective)
-      if (firstActivity === null) firstActivity = ev.ts
-      lastActivity = ev.ts
+      tally(p.healSpells, f[SPELL_ID], f[SPELL_NAME], f[SPELL_SCHOOL], who.guid !== srcGuid ? f[2] : null, effective)
+      if (srcGuid === who.guid || isPetGuid(srcGuid)) {
+        if (firstActivity === null) firstActivity = ev.ts
+        lastActivity = ev.ts
+      }
     } else if (ev.event === 'SPELL_ABSORBED') {
       // Absorbed damage counts as healing, credited to the shield's caster.
       const casterGuid = f[f.length - ABSORB_CASTER_GUID_FROM_END]
-      if (!casterGuid || !isPlayerGuid(casterGuid)) continue
+      if (!casterGuid || (!isPlayerGuid(casterGuid) && !isOwnedSummon(casterGuid, petOwners))) continue
       const amount = parseInt(f[f.length - ABSORB_AMOUNT_FROM_END], 10)
       if (!Number.isFinite(amount) || amount <= 0) continue
       const who = resolveActor(casterGuid, f[f.length - ABSORB_CASTER_NAME_FROM_END], petOwners, petBaseOwners)
@@ -406,11 +424,13 @@ function buildRecords({ raid, boss, difficulty, encounterID, groupSize, kill, lo
         f[f.length - ABSORB_SPELL_ID_FROM_END],
         f[f.length - ABSORB_SPELL_NAME_FROM_END],
         f[f.length - ABSORB_SCHOOL_FROM_END],
-        isPetGuid(casterGuid) && !who.pet ? f[f.length - ABSORB_CASTER_NAME_FROM_END] : null,
+        who.guid !== casterGuid ? f[f.length - ABSORB_CASTER_NAME_FROM_END] : null,
         amount,
       )
-      if (firstActivity === null) firstActivity = ev.ts
-      lastActivity = ev.ts
+      if (casterGuid === who.guid || isPetGuid(casterGuid)) {
+        if (firstActivity === null) firstActivity = ev.ts
+        lastActivity = ev.ts
+      }
     }
   }
 
@@ -614,14 +634,19 @@ export function createLogParser() {
 
     // Map pets to their owner so their output folds into the player.
     // SPELL_SUMMON,ownerGUID,"ownerName",…,petGUID,"petName",…
-    if (event === 'SPELL_SUMMON' && isPetGuid(fields[5]) && fields[1]?.startsWith('Player-')) {
-      const owner = { guid: fields[1], name: fields[2] }
+    // Temporary summons ("Creature-" GUIDs) map by exact GUID only, never by base: other
+    // creatures of that npc id may be unowned. A summon made by an owned summon (a pet's
+    // own summons) goes to the same player.
+    if (event === 'SPELL_SUMMON' && fields[5] && !fields[5].startsWith('Player-') && (fields[1]?.startsWith('Player-') || petOwners.has(fields[1]))) {
+      const owner = fields[1].startsWith('Player-') ? { guid: fields[1], name: fields[2] } : petOwners.get(fields[1])
       petOwners.set(fields[5], owner)
-      const base = petBase(fields[5])
-      let b = baseSeen.get(base)
-      if (!b) baseSeen.set(base, (b = { owners: new Set(), last: owner }))
-      b.owners.add(owner.guid)
-      b.last = owner
+      if (isPetGuid(fields[5])) {
+        const base = petBase(fields[5])
+        let b = baseSeen.get(base)
+        if (!b) baseSeen.set(base, (b = { owners: new Set(), last: owner }))
+        b.owners.add(owner.guid)
+        b.last = owner
+      }
     }
 
     events.push({ ts, event, fields })
