@@ -24,6 +24,7 @@ import {
 import { LEGION_CLASSES, classColor, specsOf, specIconUrl, classIconUrl } from '../lib/classes.js'
 import { selectionToHash, inAppClick } from '../lib/router.js'
 import { Medal, Pager, RankMove } from './MythicPlusCard.jsx'
+import { RankBauble, TopGift } from './Festive.jsx'
 import ClassSpecPicker from './ClassSpecPicker.jsx'
 
 // Realm slug → short label for the filter and the tag after a name.
@@ -477,7 +478,9 @@ export default function MythicRankingsPage({ klass, spec, realm, guild, minKey, 
                   return (
                     <tr key={`${r.realm}|${r.name}`} className={key.toLowerCase() === focusKey ? 'mr-focus' : undefined}>
                       <td className="rank">
-                        <span className="mr-rank-num">{r.rank.toLocaleString('en-US')}</span>
+                        <span className="mr-rank-num">
+                          <RankBauble rank={r.rank}>{r.rank.toLocaleString('en-US')}</RankBauble>
+                        </span>
                         <RankMove rank={r.rank} prev={r.prev_rank} />
                       </td>
                       <td className="mr-player">
@@ -496,6 +499,7 @@ export default function MythicRankingsPage({ klass, spec, realm, guild, minKey, 
                         >
                           {r.name}
                         </a>
+                        {r.rank === 1 && <TopGift />}
                         {/* The realm is only worth a tag when the list mixes realms. */}
                         {!realm && SLUG_OF_REALM[r.realm] !== 'evermoon' && (
                           <span className="mr-realm">{REALM_LABELS[SLUG_OF_REALM[r.realm]] || r.realm}</span>

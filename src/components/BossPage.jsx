@@ -20,6 +20,7 @@ const PAGE_SIZE = 25
 function rowProps(r, rank, maxValue, metric, onSelectPlayer, onSelectLog) {
   return {
     rank,
+    leaderboard: true,
     value: metric === 'hps' ? r.hps : r.dps,
     maxValue,
     name: r.player,

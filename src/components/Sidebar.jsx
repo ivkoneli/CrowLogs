@@ -6,7 +6,8 @@ import { searchRaidPlayers } from '../lib/raidBests.js'
 import { classColor } from '../lib/classes.js'
 import { selectionToHash, inAppClick } from '../lib/router.js'
 import logo from '../CrowsLogo.jpg'
-import { Lights, SantaHat, FestiveSwitch } from './Festive.jsx'
+import { Lights, SantaHat, FestiveSwitch, SnowDrift } from './Festive.jsx'
+import { useFestive } from '../lib/festive.js'
 
 // "New" pill on the Our Raids section until this date, then it goes away by itself.
 const OUR_RAIDS_NEW_UNTIL = Date.parse('2027-01-20')
@@ -53,6 +54,7 @@ function RaidCard({ raid, selection, onSelectBoss }) {
 
 export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlayer, onImport, onHome, onRankings, onGuides, onRaids, onWrapped, onApi, onClose }) {
   const [query, setQuery] = useState('')
+  const festive = useFestive()
   // "Our Raids" starts folded, unless the page open is one of its own.
   const inOurRaids = OUR_RAIDS.some((o) => o.view === selection?.view)
   const [raidsOpen, setRaidsOpen] = useState(inOurRaids)
@@ -223,7 +225,9 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
         ))}
       </nav>
 
+      {festive && <p className="xmas-greeting">Happy Winter Veil from the Crows</p>}
       <div className="sidebar-foot">
+        <SnowDrift className="xmas-drift-side" />
         <a
           className={`sidebar-foot-link ${selection?.view === 'api' ? 'on' : ''}`}
           href={selectionToHash({ view: 'api' })}

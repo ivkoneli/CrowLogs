@@ -12,6 +12,9 @@ import MythicPlusCard from './MythicPlusCard.jsx'
 import SpecTabs from './SpecTabs.jsx'
 import { charKey } from '../lib/characters.js'
 import { getPlayerBests, cachedPlayerBests, playerBestSummary } from '../lib/raidBests.js'
+import { SantaHat, ChristmasRaiderBadge } from './Festive.jsx'
+import { isChristmasKill } from '../lib/festive.js'
+import { realDate } from '../lib/raidWeeks.js'
 import { isShared } from '../lib/store.js'
 
 // Difficulty sections inside the Rankings tab (hardest first).
@@ -214,6 +217,11 @@ export default function PlayerPage({ fights, characters, player, onSelectBoss, o
   }, [histLogs])
 
   // Distinct imported logs (ignores the spec filter) — drives the History tab count.
+  // Any kill logged Dec 20 – Jan 2 (Christmas Raider badge).
+  const christmasKill = useMemo(
+    () => logs.some((l) => l.kill !== false && l.started && isChristmasKill(realDate(l.started))),
+    [logs],
+  )
   const logCount = useMemo(() => new Set(logs.map((l) => l.logId)).size, [logs])
 
   // Which log sections are expanded. `null` = untouched → default to the newest open.
@@ -256,14 +264,17 @@ export default function PlayerPage({ fights, characters, player, onSelectBoss, o
         <span className="kicker">Player</span>
         <h2 style={profile.class ? { color: classColor(profile.class) } : undefined}>
           {profile.faction && <FactionIcon faction={profile.faction} size={26} title={profile.faction} />}
-          <SpecRaceSlots
-            klass={profile.class}
-            spec={profile.spec}
-            specIcon={profile.specIcon}
-            race={profile.race}
-            gender={profile.gender}
-            size={20}
-          />
+          <span className="xmas-hat-host">
+            <SpecRaceSlots
+              klass={profile.class}
+              spec={profile.spec}
+              specIcon={profile.specIcon}
+              race={profile.race}
+              gender={profile.gender}
+              size={20}
+            />
+            <SantaHat className="mini" />
+          </span>
           {player}
         </h2>
         <div className="player-meta">
@@ -276,6 +287,7 @@ export default function PlayerPage({ fights, characters, player, onSelectBoss, o
           <span className="meta-item ilvl-badge">
             {profile.ilvl != null ? `${profile.ilvl} ilvl` : 'ilvl —'}
           </span>
+          <ChristmasRaiderBadge show={christmasKill} />
           {profile.faction && (
             <span className={`meta-item faction-${profile.faction.toLowerCase()}`}>{profile.faction}</span>
           )}

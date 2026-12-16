@@ -9,6 +9,7 @@ import { SpecRaceSlots, TrinketSlots, LegendarySlots } from './IconSlots.jsx'
 import { SpellPanel } from './SpellBreakdown.jsx'
 import DeathMarks from './DeathMarks.jsx'
 import { useSpellHover } from '../lib/useSpellHover.js'
+import { RankBauble, TopGift } from './Festive.jsx'
 
 // A column header with a shorter wording for phones, where the columns are narrow.
 function Label({ full, short }) {
@@ -103,11 +104,13 @@ export function MeterRow({
   showTime = true,
   // Deaths on the pull (log page): skulls right after the name. See DeathMarks.
   deaths = null,
+  // A leaderboard (not a log's meter): top three get the Christmas baubles.
+  leaderboard = false,
 }) {
   const hover = useSpellHover(!!fightId)
   return (
     <tr className={onRowClick ? 'log-row' : undefined} onClick={onRowClick || undefined}>
-      <td className="rank">{rank}</td>
+      <td className="rank">{leaderboard ? <RankBauble rank={rank} /> : rank}</td>
       <td className={`name-cell${fightId ? ' has-spells' : ''}`} {...hover.handlers}>
         {hover.anchor && (
           <SpellPanel
@@ -142,6 +145,7 @@ export function MeterRow({
             <SpecRaceSlots klass={klass} spec={spec} specIcon={specIcon} race={race} gender={gender} />
             <PlayerName name={name} />
           </button>
+          {leaderboard && rank === 1 && <TopGift />}
           <DeathMarks deaths={deaths} />
           {subLabel && <span className="spec-tag">{subLabel}</span>}
           {pet && <span className="pet-tag">pet</span>}
