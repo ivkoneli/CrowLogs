@@ -14,6 +14,7 @@
 //   #/guides[/<boss>]         raid guides (Emerald Nightmare), opened on that boss
 //   #/raids[/<difficulty>[/<week>]]   the guild's raids merged per lockout week (latest week)
 //   #/wrapped[/<week>]        Crows Wrapped: the Mythic progression weeks
+//   #/api                     public API docs
 
 const seg = encodeURIComponent
 
@@ -37,6 +38,8 @@ export function selectionToHash(sel) {
       return sel.difficulty ? `#/raids/${seg(sel.difficulty)}${sel.week ? `/${sel.week}` : ''}` : '#/raids'
     case 'wrapped':
       return sel.week ? `#/wrapped/${sel.week}` : '#/wrapped'
+    case 'api':
+      return '#/api'
     case 'mplus': {
       // Filters, page and the highlighted player are all part of the address, so a
       // rankings view can be shared as-is. `realm` is a slug (evermoon / tauri / wod).
@@ -103,6 +106,7 @@ export function selectionFromHash(hash) {
   if (view === 'guides') return { view: 'guides', boss: a || null }
   if (view === 'raids') return { view: 'raids', difficulty: a || null, week: parseInt(b, 10) || null }
   if (view === 'wrapped') return { view: 'wrapped', week: parseInt(a, 10) || null }
+  if (view === 'api') return { view: 'api' }
   return { view: 'home' }
 }
 
