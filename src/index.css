@@ -177,7 +177,7 @@ code {
   top: 0;
   height: 100vh;
   overflow-y: auto;
-  scrollbar-gutter: stable; /* collapsing raid groups shouldn't nudge the nav sideways */
+  overflow-x: hidden; /* the raid banner bleeds to both edges */
 }
 
 .content {
@@ -6207,52 +6207,127 @@ a.mp-rank.link:hover {
   font-size: 0.78rem;
 }
 
-/* ---------- Sidebar raid card: art header + its bosses, always open ---------- */
+/* ---------- Sidebar: flat rows, no boxes or rounded corners ---------- */
+.sidebar .import-btn,
+.sidebar .search input,
+.sidebar .search-results {
+  border-radius: 0;
+}
+.sidebar .nav-link {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.5rem 0.6rem;
+  box-shadow: none;
+}
+.sidebar .nav-link:hover {
+  background: rgba(139, 92, 246, 0.08);
+}
+.sidebar .nav-link.on {
+  color: var(--highlight);
+  background: rgba(92, 210, 255, 0.06);
+  box-shadow: inset 2px 0 0 var(--highlight);
+}
+.sidebar .search input {
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  padding-left: 0.6rem;
+}
+.sidebar .search input:focus {
+  border-bottom-color: var(--accent);
+}
+.sidebar .nav-section {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+.sidebar .nav-section-title {
+  padding: 0.5rem 0.6rem;
+}
+.sidebar .nav-section-title:hover {
+  background: rgba(139, 92, 246, 0.08);
+}
+.sidebar .nav-section.open .nav-section-inner {
+  padding: 0 0 0.2rem;
+}
+.sidebar .nav-section-inner {
+  padding: 0;
+}
+.sidebar .nav-sublink {
+  border-radius: 0;
+  padding: 0.32rem 0.6rem 0.32rem 1.2rem;
+}
+.sidebar .nav-sublink.on {
+  border-left-color: transparent;
+  box-shadow: inset 2px 0 0 var(--highlight);
+}
+
+/* The current raid: its art runs the sidebar's full width and folds the boss list. */
 .raid-card {
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  background: var(--panel-2);
-  overflow: hidden;
+  margin: 0 -0.75rem;
 }
 .raid-card-head {
   display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 0.05rem;
-  min-height: 58px;
-  padding: 0.5rem 0.7rem;
-  border-bottom: 1px solid var(--border);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 64px;
+  padding: 0.55rem 0.9rem;
+  border: none;
+  border-radius: 0;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 .raid-card-head.has-art {
-  background: linear-gradient(90deg, rgba(20, 14, 34, 0.55), rgba(20, 14, 34, 0.25) 45%, rgba(29, 21, 51, 0.95) 92%),
-    linear-gradient(0deg, rgba(10, 7, 18, 0.75), transparent 70%), var(--raid-strip) left center / cover no-repeat;
+  background: linear-gradient(0deg, rgba(10, 7, 18, 0.85), rgba(10, 7, 18, 0.1) 75%),
+    linear-gradient(90deg, rgba(20, 14, 34, 0.35), transparent 50%, rgba(20, 14, 34, 0.6)),
+    var(--raid-strip) left 40% / cover no-repeat;
+  transition: filter 0.15s;
+}
+.raid-card-head:hover {
+  filter: brightness(1.15);
 }
 .raid-card-name {
-  color: var(--text);
   font-weight: 800;
-  font-size: 0.92rem;
+  font-size: 0.95rem;
   line-height: 1.2;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
 }
-.raid-card-sub {
-  color: rgba(236, 233, 247, 0.65);
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+.raid-card-head .chevron {
+  color: var(--text);
+  margin-bottom: 0.15rem;
 }
-.raid-card .boss-list {
+.raid-card-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s ease;
+}
+.raid-card.open .raid-card-body {
+  grid-template-rows: 1fr;
+}
+.raid-card-body > .boss-list {
+  overflow: hidden;
   margin: 0;
-  padding: 0.3rem;
+  padding: 0;
+}
+.raid-card .boss-list li:first-child {
+  margin-top: 0.25rem;
 }
 .raid-card .boss-item {
-  padding: 0.32rem 0.55rem;
-  border-radius: 7px;
+  padding: 0.36rem 0.9rem;
+  border-radius: 0;
   font-size: 0.88rem;
 }
+.raid-card .boss-item:hover {
+  background: rgba(139, 92, 246, 0.08);
+}
 .raid-card .boss-item.active {
-  background: rgba(92, 210, 255, 0.08);
+  background: rgba(92, 210, 255, 0.06);
   color: var(--highlight);
   box-shadow: inset 2px 0 0 var(--highlight);
 }

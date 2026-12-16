@@ -15,27 +15,36 @@ const OUR_RAIDS = [
   { view: 'wrapped', label: 'Crows Wrapped' },
 ]
 
-// A current raid: its artwork as the header, then every boss (each opens its rankings).
+// A current raid: its artwork as a full-width header that folds the boss list (open by
+// default); each boss opens its rankings.
 function RaidCard({ raid, selection, onSelectBoss }) {
   const art = raidArt(raid.name)
+  const [open, setOpen] = useState(true)
   return (
-    <section className="raid-card">
-      <div className={`raid-card-head${art ? ' has-art' : ''}`} style={art ? { '--raid-strip': `url(${art.strip})` } : undefined}>
+    <section className={`raid-card${open ? ' open' : ''}`}>
+      <button
+        className={`raid-card-head${art ? ' has-art' : ''}`}
+        style={art ? { '--raid-strip': `url(${art.strip})` } : undefined}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
         <span className="raid-card-name">{raid.name}</span>
-        <span className="raid-card-sub">Boss rankings</span>
+        <span className={`chevron ${open ? 'open' : ''}`}>▸</span>
+      </button>
+      <div className="raid-card-body" inert={open ? undefined : ''}>
+        <ul className="boss-list">
+          {raid.bosses.map((boss) => {
+            const active = selection?.view === 'boss' && selection.boss === boss && selection.raid === raid.name
+            return (
+              <li key={boss}>
+                <button className={`boss-item ${active ? 'active' : ''}`} onClick={() => onSelectBoss(raid.name, boss)}>
+                  <span className="boss-name">{boss}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
       </div>
-      <ul className="boss-list">
-        {raid.bosses.map((boss) => {
-          const active = selection?.view === 'boss' && selection.boss === boss && selection.raid === raid.name
-          return (
-            <li key={boss}>
-              <button className={`boss-item ${active ? 'active' : ''}`} onClick={() => onSelectBoss(raid.name, boss)}>
-                <span className="boss-name">{boss}</span>
-              </button>
-            </li>
-          )
-        })}
-      </ul>
     </section>
   )
 }
