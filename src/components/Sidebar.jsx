@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { RAIDS, MAIN_RAIDS, OTHER_RAIDS, raidArt } from '../lib/raids.js'
-import { searchPlayers, extraRaids } from '../lib/rankings.js'
+import { MAIN_RAIDS, raidArt } from '../lib/raids.js'
+import { searchPlayers } from '../lib/rankings.js'
 import { searchMplusPlayers } from '../lib/mythicplus.js'
 import { searchRaidPlayers } from '../lib/raidBests.js'
 import { classColor } from '../lib/classes.js'
 import { selectionToHash, inAppClick } from '../lib/router.js'
 import logo from '../CrowsLogo.jpg'
 
-const KNOWN_RAID_NAMES = RAIDS.map((r) => r.name)
 // "New" pill on the Our Raids section until this date, then it goes away by itself.
 const OUR_RAIDS_NEW_UNTIL = Date.parse('2027-01-20')
 const OUR_RAIDS = [
@@ -16,62 +15,39 @@ const OUR_RAIDS = [
   { view: 'wrapped', label: 'Crows Wrapped' },
 ]
 
-// One collapsible raid → boss list. Shared by the main sections and the
-// "Other" drawer so both render identically.
-function RaidGroup({ raid, selection, isOpen, onToggle, onSelectBoss }) {
+// A current raid: its artwork as the header, then every boss (each opens its rankings).
+function RaidCard({ raid, selection, onSelectBoss }) {
   const art = raidArt(raid.name)
   return (
-    <div className="raid-group">
-      <button
-        className={`raid-header${art ? ' has-art' : ''}`}
-        style={art ? { '--raid-strip': `url(${art.strip})` } : undefined}
-        onClick={() => onToggle(raid.name)}
-      >
-        <span className={`chevron ${isOpen ? 'open' : ''}`}>▸</span>
-        <span>{raid.name}</span>
-      </button>
-      {isOpen && (
-        <ul className="boss-list">
-          {raid.bosses.map((boss) => {
-            const active =
-              selection?.view === 'boss' &&
-              selection.boss === boss &&
-              selection.raid === raid.name
-            return (
-              <li key={boss}>
-                <button
-                  className={`boss-item ${active ? 'active' : ''}`}
-                  onClick={() => onSelectBoss(raid.name, boss)}
-                >
-                  <span className="boss-name">{boss}</span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </div>
+    <section className="raid-card">
+      <div className={`raid-card-head${art ? ' has-art' : ''}`} style={art ? { '--raid-strip': `url(${art.strip})` } : undefined}>
+        <span className="raid-card-name">{raid.name}</span>
+        <span className="raid-card-sub">Boss rankings</span>
+      </div>
+      <ul className="boss-list">
+        {raid.bosses.map((boss) => {
+          const active = selection?.view === 'boss' && selection.boss === boss && selection.raid === raid.name
+          return (
+            <li key={boss}>
+              <button className={`boss-item ${active ? 'active' : ''}`} onClick={() => onSelectBoss(raid.name, boss)}>
+                <span className="boss-name">{boss}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 
 export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlayer, onImport, onHome, onRankings, onGuides, onRaids, onWrapped, onApi, onClose }) {
   const [query, setQuery] = useState('')
-  // Current progression starts expanded; everything under "Other" starts collapsed.
-  const [openRaids, setOpenRaids] = useState(() => new Set(MAIN_RAIDS.map((r) => r.name)))
-  const [otherOpen, setOtherOpen] = useState(false)
   // "Our Raids" starts folded, unless the page open is one of its own.
   const inOurRaids = OUR_RAIDS.some((o) => o.view === selection?.view)
   const [raidsOpen, setRaidsOpen] = useState(inOurRaids)
   useEffect(() => {
     if (inOurRaids) setRaidsOpen(true)
   }, [inOurRaids])
-
-  // Retired raids plus any raid not in the registry (unrecognized encounters,
-  // target dummies) share the "Other" drawer.
-  const otherGroups = useMemo(
-    () => [...OTHER_RAIDS, ...extraRaids(fights, KNOWN_RAID_NAMES)],
-    [fights],
-  )
 
   // Players from imported logs match instantly (any part of the name)…
   const logMatches = useMemo(
@@ -112,14 +88,6 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
     return out
   }, [logMatches, mplus, query])
 
-  const toggleRaid = (name) => {
-    setOpenRaids((prev) => {
-      const next = new Set(prev)
-      next.has(name) ? next.delete(name) : next.add(name)
-      return next
-    })
-  }
-
   return (
     <aside className="sidebar">
       <button className="nav-close" onClick={() => onClose?.()} aria-label="Close menu" title="Close menu">
@@ -144,31 +112,6 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
         </span>
         M+ Rankings
       </a>
-
-      <div className={`nav-section${raidsOpen ? ' open' : ''}`}>
-        <button className="nav-section-title" onClick={() => setRaidsOpen((v) => !v)} aria-expanded={raidsOpen}>
-          <span>
-            Our Raids
-            {Date.now() < OUR_RAIDS_NEW_UNTIL && <span className="new-pill">New</span>}
-          </span>
-          <span className={`chevron ${raidsOpen ? 'open' : ''}`}>▸</span>
-        </button>
-        {/* Always rendered, so the drop can animate open and shut. */}
-        <div className="nav-section-body" inert={raidsOpen ? undefined : ''}>
-          <div className="nav-section-inner">
-            {OUR_RAIDS.map(({ view, label }) => (
-              <a
-                key={view}
-                className={`nav-sublink ${selection?.view === view ? 'on' : ''}`}
-                href={selectionToHash({ view })}
-                onClick={inAppClick(() => ({ guides: onGuides, raids: onRaids, wrapped: onWrapped })[view]())}
-              >
-                {label}
-              </a>
-            ))}
-          </div>
-        </div>
-      </div>
 
       <div className="search">
         <input
@@ -204,43 +147,35 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
         {query && matches.length === 0 && !mplusPending && <p className="no-match">No player found</p>}
       </div>
 
+      <div className={`nav-section${raidsOpen ? ' open' : ''}`}>
+        <button className="nav-section-title" onClick={() => setRaidsOpen((v) => !v)} aria-expanded={raidsOpen}>
+          <span>
+            Our Raids
+            {Date.now() < OUR_RAIDS_NEW_UNTIL && <span className="new-pill">New</span>}
+          </span>
+          <span className={`chevron ${raidsOpen ? 'open' : ''}`}>▸</span>
+        </button>
+        {/* Always rendered, so the drop can animate open and shut. */}
+        <div className="nav-section-body" inert={raidsOpen ? undefined : ''}>
+          <div className="nav-section-inner">
+            {OUR_RAIDS.map(({ view, label }) => (
+              <a
+                key={view}
+                className={`nav-sublink ${selection?.view === view ? 'on' : ''}`}
+                href={selectionToHash({ view })}
+                onClick={inAppClick(() => ({ guides: onGuides, raids: onRaids, wrapped: onWrapped })[view]())}
+              >
+                {label}
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+
       <nav className="raid-nav">
         {MAIN_RAIDS.map((raid) => (
-          <RaidGroup
-            key={raid.name}
-            raid={raid}
-            selection={selection}
-            isOpen={openRaids.has(raid.name)}
-            onToggle={toggleRaid}
-            onSelectBoss={onSelectBoss}
-          />
+          <RaidCard key={raid.name} raid={raid} selection={selection} onSelectBoss={onSelectBoss} />
         ))}
-
-        {otherGroups.length > 0 && (
-          <div className="other-section">
-            <button
-              className="raid-header other-header"
-              onClick={() => setOtherOpen((v) => !v)}
-            >
-              <span className={`chevron ${otherOpen ? 'open' : ''}`}>▸</span>
-              <span>Other</span>
-            </button>
-            {otherOpen && (
-              <div className="other-body">
-                {otherGroups.map((raid) => (
-                  <RaidGroup
-                    key={raid.name}
-                    raid={raid}
-                    selection={selection}
-                    isOpen={openRaids.has(raid.name)}
-                    onToggle={toggleRaid}
-                    onSelectBoss={onSelectBoss}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
       </nav>
 
       <a

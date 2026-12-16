@@ -399,30 +399,6 @@ code {
 
 /* "Other" drawer: retired raids + unrecognized encounters, tucked below the
    current progression sections and collapsed by default. */
-.other-section {
-  margin-top: 0.5rem;
-  padding-top: 0.4rem;
-  border-top: 1px solid var(--border);
-}
-.other-header {
-  color: var(--muted);
-  font-size: 0.82rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.other-body {
-  padding-left: 0.4rem;
-}
-.other-body .raid-header {
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-.other-body .raid-header:hover {
-  color: var(--text);
-}
-
 /* ---------- topbar ---------- */
 .topbar {
   display: flex;
@@ -6178,25 +6154,6 @@ a.mp-rank.link:hover {
 }
 
 /* ---------- Raid artwork, "New" pill, Wrapped replay ---------- */
-/* Sidebar raid header with the raid's strip, fading out to the right like the M+ banners. */
-.raid-header.has-art {
-  position: relative;
-  min-height: 46px;
-  padding: 0.5rem 0.6rem;
-  border-radius: 9px;
-  overflow: hidden;
-  background: linear-gradient(90deg, rgba(20, 14, 34, 0.25), rgba(20, 14, 34, 0.7) 55%, var(--panel) 92%),
-    var(--raid-strip) left center / cover no-repeat;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
-  transition: filter 0.15s;
-}
-.raid-header.has-art:hover {
-  background: linear-gradient(90deg, rgba(20, 14, 34, 0.1), rgba(20, 14, 34, 0.6) 55%, var(--panel) 92%),
-    var(--raid-strip) left center / cover no-repeat;
-}
-.raid-header.has-art .chevron {
-  color: var(--text);
-}
 /* Headers on the Raids / Wrapped pages: the art sits right, fading into the panel on the left. */
 .rw-hero[style*='--raid-art'] {
   background: linear-gradient(90deg, var(--panel) 28%, rgba(20, 14, 34, 0.72) 58%, rgba(20, 14, 34, 0.35)),
@@ -6211,17 +6168,17 @@ a.mp-rank.link:hover {
 }
 .new-pill {
   display: inline-block;
-  margin-left: 0.45rem;
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #f5c451, #f08a3c);
+  margin-left: 0.35rem;
+  padding: 0 0.26rem;
+  border-radius: 4px;
+  background: #f5c451;
   color: #1a1206;
-  font-size: 0.6rem;
+  font-size: 0.5rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  vertical-align: 2px;
-  box-shadow: 0 0 10px rgba(245, 196, 81, 0.35);
+  vertical-align: 3px;
 }
 .rw-replay {
   display: flex;
@@ -6248,4 +6205,54 @@ a.mp-rank.link:hover {
 .rw-replay span {
   color: var(--muted);
   font-size: 0.78rem;
+}
+
+/* ---------- Sidebar raid card: art header + its bosses, always open ---------- */
+.raid-card {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+.raid-card-head {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.05rem;
+  min-height: 58px;
+  padding: 0.5rem 0.7rem;
+  border-bottom: 1px solid var(--border);
+}
+.raid-card-head.has-art {
+  background: linear-gradient(90deg, rgba(20, 14, 34, 0.55), rgba(20, 14, 34, 0.25) 45%, rgba(29, 21, 51, 0.95) 92%),
+    linear-gradient(0deg, rgba(10, 7, 18, 0.75), transparent 70%), var(--raid-strip) left center / cover no-repeat;
+}
+.raid-card-name {
+  color: var(--text);
+  font-weight: 800;
+  font-size: 0.92rem;
+  line-height: 1.2;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+.raid-card-sub {
+  color: rgba(236, 233, 247, 0.65);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+.raid-card .boss-list {
+  margin: 0;
+  padding: 0.3rem;
+}
+.raid-card .boss-item {
+  padding: 0.32rem 0.55rem;
+  border-radius: 7px;
+  font-size: 0.88rem;
+}
+.raid-card .boss-item.active {
+  background: rgba(92, 210, 255, 0.08);
+  color: var(--highlight);
+  box-shadow: inset 2px 0 0 var(--highlight);
 }
