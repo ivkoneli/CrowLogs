@@ -85,19 +85,31 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
   }, [query])
   const mplusPending = query.trim().length >= 2 && mplus.q !== query.trim()
 
+  // Each logged player's class, from their fight rows, so log matches are colored too.
+  const logClass = useMemo(() => {
+    const m = new Map()
+    for (const f of fights) if (f.class && !m.has(f.player)) m.set(f.player, f.class)
+    return m
+  }, [fights])
+
   const matches = useMemo(() => {
-    const out = logMatches.map((p) => ({ player: p, label: p, class: null, mplusOnly: false }))
-    const seen = new Set(logMatches.map((p) => p.toLowerCase()))
+    const out = logMatches.map((p) => ({ player: p, label: p, class: logClass.get(p) ?? null, mplusOnly: false }))
+    const seen = new Map(out.map((o) => [o.player.toLowerCase(), o]))
     if (mplus.q && mplus.q === query.trim()) {
       for (const m of mplus.list) {
-        if (out.length >= 8) break
-        if (seen.has(m.player.toLowerCase())) continue
-        seen.add(m.player.toLowerCase())
-        out.push({ player: m.player, label: m.player, class: m.class, mplusOnly: !m.raider })
+        const dup = seen.get(m.player.toLowerCase())
+        if (dup) {
+          dup.class ??= m.class ?? null
+          continue
+        }
+        if (out.length >= 8) continue
+        const row = { player: m.player, label: m.player, class: m.class, mplusOnly: !m.raider }
+        seen.set(m.player.toLowerCase(), row)
+        out.push(row)
       }
     }
     return out
-  }, [logMatches, mplus, query])
+  }, [logMatches, logClass, mplus, query])
 
   return (
     <aside className="sidebar">
