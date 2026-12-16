@@ -4,7 +4,9 @@
 //
 // A log is the guild's when it is a real raid (10+ players, a known raid) and at least half of
 // its players are in one of the Crows guilds (the armory's guild). Every other group's upload
-// scores under 10%, the guild's own runs 60-95%, so the cut is clean.
+// scores under 10%, the guild's own runs 60-95%, so the cut is clean. The guild is the
+// player's CURRENT one, and the guild gets renamed (Crows at Midnight → Crows of Conquest on
+// 2026-12-16 emptied these pages), so any guild with the word "Crows" in its name counts.
 //
 // Weeks follow the lockout: they start Wednesday 09:00 (server time). A fight's `started` is
 // the logger's wall clock stored as if it were UTC in a fixed year (see src/parser.js), so its
@@ -17,8 +19,8 @@
 // roster shared); a matched pull only adds players the first log missed, an unmatched one is
 // kept, moved onto the first log's clock.
 
-export const CROWS_GUILDS = ['Crows at Midnight', 'A Murder of Crows']
-const CROWS = new Set(CROWS_GUILDS.map((g) => g.toLowerCase()))
+export const CROWS_GUILDS = ['Crows of Conquest', 'Crows at Midnight', 'A Murder of Crows']
+const isCrows = (guild) => /\bcrows\b/i.test(String(guild || ''))
 const MIN_PLAYERS = 10
 const MIN_SHARE = 0.5
 export const DAY = 86400000
@@ -68,7 +70,7 @@ export function crowsLogs(fights, isKnownRaid = anyRealRaid) {
   const out = new Map()
   for (const l of logs.values()) {
     if (!isKnownRaid(l.raid) || l.players.size < MIN_PLAYERS) continue
-    const ours = [...l.players.values()].filter((g) => g && CROWS.has(String(g).toLowerCase())).length
+    const ours = [...l.players.values()].filter(isCrows).length
     if (ours / l.players.size >= MIN_SHARE) out.set(l.logid, l)
   }
   return out
