@@ -5715,29 +5715,23 @@ a.mp-rank.link:hover {
   .rw-reveal { animation: none; }
 }
 
-/* ---------- Sidebar footer link (API docs) ---------- */
+/* ---------- Sidebar footer link (API docs): deliberately quiet ---------- */
 .sidebar-foot-link {
   margin-top: auto;
-  padding: 0.45rem 0.6rem;
-  border-radius: 8px;
+  align-self: flex-start;
+  padding: 0.2rem 0.35rem;
   color: var(--muted);
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   text-decoration: none;
-  border: 1px dashed transparent;
+  opacity: 0.45;
+  transition: opacity 0.15s;
 }
-.sidebar-foot-link span {
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  color: var(--accent-2);
-  margin-right: 0.25rem;
-}
-.sidebar-foot-link:hover {
-  color: var(--text);
-  border-color: var(--border);
-}
+.sidebar-foot-link:hover,
 .sidebar-foot-link.on {
-  color: var(--highlight);
-  border-color: rgba(92, 210, 255, 0.4);
+  opacity: 0.9;
+  color: var(--text);
 }
 
 /* ---------- API docs (#/api) ---------- */
@@ -6181,4 +6175,77 @@ a.mp-rank.link:hover {
 }
 .api-base code {
   font-size: 0.9rem;
+}
+
+/* ---------- Raid artwork, "New" pill, Wrapped replay ---------- */
+/* Sidebar raid header with the raid's strip, fading out to the right like the M+ banners. */
+.raid-header.has-art {
+  position: relative;
+  min-height: 46px;
+  padding: 0.5rem 0.6rem;
+  border-radius: 9px;
+  overflow: hidden;
+  background: linear-gradient(90deg, rgba(20, 14, 34, 0.25), rgba(20, 14, 34, 0.7) 55%, var(--panel) 92%),
+    var(--raid-strip) left center / cover no-repeat;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  transition: filter 0.15s;
+}
+.raid-header.has-art:hover {
+  background: linear-gradient(90deg, rgba(20, 14, 34, 0.1), rgba(20, 14, 34, 0.6) 55%, var(--panel) 92%),
+    var(--raid-strip) left center / cover no-repeat;
+}
+.raid-header.has-art .chevron {
+  color: var(--text);
+}
+/* Headers on the Raids / Wrapped pages: the art sits right, fading into the panel on the left. */
+.rw-hero[style*='--raid-art'] {
+  background: linear-gradient(90deg, var(--panel) 28%, rgba(20, 14, 34, 0.72) 58%, rgba(20, 14, 34, 0.35)),
+    var(--raid-art) right 30% / cover no-repeat, var(--panel);
+}
+.rw-stepper[style*='--raid-art'] {
+  background: linear-gradient(90deg, var(--panel) 18%, rgba(20, 14, 34, 0.78) 50%, rgba(20, 14, 34, 0.5)),
+    var(--raid-art) right 35% / cover no-repeat, var(--panel);
+}
+.rw-hero[style*='--raid-art'] .rw-stats span {
+  background: rgba(10, 7, 18, 0.7);
+}
+.new-pill {
+  display: inline-block;
+  margin-left: 0.45rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f5c451, #f08a3c);
+  color: #1a1206;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+  box-shadow: 0 0 10px rgba(245, 196, 81, 0.35);
+}
+.rw-replay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 2.5rem 0 1rem;
+}
+.rw-replay button {
+  padding: 0.5rem 1.2rem;
+  border-radius: 10px;
+  border: 1px solid rgba(139, 92, 246, 0.55);
+  background: rgba(139, 92, 246, 0.12);
+  color: var(--accent-2);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.rw-replay button:hover {
+  background: rgba(139, 92, 246, 0.25);
+  color: var(--text);
+}
+.rw-replay span {
+  color: var(--muted);
+  font-size: 0.78rem;
 }

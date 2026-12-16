@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import LogPage from './LogPage.jsx'
 import { crowsWeeks, wrappedWeeks, crowsLogs, realDate, fmtNight, fmtRange, shortBoss, WRAPPED } from '../lib/raidWeeks.js'
-import { DIFFICULTIES } from '../lib/raids.js'
+import { DIFFICULTIES, raidArt } from '../lib/raids.js'
 import { selectionToHash, inAppClick } from '../lib/router.js'
+
+// A raid's artwork behind a header (CSS fades it into the panel); nothing when it has none.
+const heroArt = (raid) => {
+  const art = raidArt(raid)
+  return art ? { '--raid-art': `url(${art.hero})` } : undefined
+}
 
 const EVENING = 6 * 3600000 // a pull after midnight belongs to the evening before
 const nightOf = (e) => fmtNight(new Date(realDate(e.started).getTime() - EVENING))
@@ -71,10 +77,16 @@ function readUnwrapped() {
   }
 }
 
+// `children(rewrap)`: rewrap() wraps the page up again (the replay button).
 function Gift({ children }) {
   const [phase, setPhase] = useState(() => (readUnwrapped() ? 'open' : 'wrapped'))
   const timer = useRef(null)
   useEffect(() => () => clearTimeout(timer.current), [])
+  const rewrap = () => {
+    clearTimeout(timer.current)
+    window.scrollTo({ top: 0 })
+    setPhase('wrapped')
+  }
   const unwrap = () => {
     if (phase !== 'wrapped') return
     try {
@@ -87,7 +99,7 @@ function Gift({ children }) {
     setPhase('opening')
     timer.current = setTimeout(() => setPhase('open'), 1250)
   }
-  if (phase === 'open') return <div className="rw-reveal">{children}</div>
+  if (phase === 'open') return <div className="rw-reveal">{children(rewrap)}</div>
   return (
     <div className={`gift-stage ${phase}`}>
       <button className="gift" onClick={unwrap} aria-label="Unwrap Crows Wrapped">
@@ -111,7 +123,7 @@ function Gift({ children }) {
 }
 
 // ── Crows Wrapped: the progression weeks, every one a tile ───────────────────────
-function Wrapped({ fights, week, onNavigate, onSelectPlayer }) {
+function Wrapped({ fights, week, onNavigate, onSelectPlayer, onRewrap }) {
   const weeks = useMemo(() => wrappedWeeks(fights), [fights])
   if (!weeks.length) return <div className="empty-state">No guild raids logged yet.</div>
   const cur = weeks.find((w) => w.n === week) || weeks[0]
@@ -123,7 +135,7 @@ function Wrapped({ fights, week, onNavigate, onSelectPlayer }) {
   const sum = (k) => weeks.reduce((s, w) => s + (k === 'nights' ? w.nights.length : w[k]), 0)
   const header = (
     <div className="rw-wrapped">
-      <div className="rw-hero">
+      <div className="rw-hero" style={heroArt(WRAPPED.raid)}>
         <div>
           <h2>Crows Wrapped</h2>
           <p>
@@ -162,7 +174,15 @@ function Wrapped({ fights, week, onNavigate, onSelectPlayer }) {
       </nav>
     </div>
   )
-  return <WeekLog week={cur} difficulty={WRAPPED.difficulty} fights={fights} onSelectPlayer={onSelectPlayer} header={header} />
+  return (
+    <>
+      <WeekLog week={cur} difficulty={WRAPPED.difficulty} fights={fights} onSelectPlayer={onSelectPlayer} header={header} />
+      <div className="rw-replay">
+        <button onClick={onRewrap}>Wrap it up again</button>
+        <span>Replays the gift opening</span>
+      </div>
+    </>
+  )
 }
 
 // ── Raids: every guild week, one at a time, with prev/next ───────────────────────
@@ -191,7 +211,7 @@ function Raids({ fights, week, difficulty, onNavigate, onSelectPlayer }) {
           ))}
         </div>
       )}
-      <div className="rw-stepper">
+      <div className="rw-stepper" style={heroArt(cur.log?.raid)}>
         {prev ? (
           <a className="rw-arrow" href={href(prev.n)} onClick={inAppClick(() => go(prev.n))} title={`Week ${prev.n}`}>
             ‹ <span>Week {prev.n}</span>
@@ -223,9 +243,7 @@ export default function RaidWeeksPage({ mode, fights, week, difficulty, onNaviga
   return (
     <div className="rw-page">
       {mode === 'wrapped' ? (
-        <Gift>
-          <Wrapped fights={fights} week={week} onNavigate={onNavigate} onSelectPlayer={onSelectPlayer} />
-        </Gift>
+        <Gift>{(rewrap) => <Wrapped fights={fights} week={week} onNavigate={onNavigate} onSelectPlayer={onSelectPlayer} onRewrap={rewrap} />}</Gift>
       ) : (
         <Raids fights={fights} week={week} difficulty={difficulty} onNavigate={onNavigate} onSelectPlayer={onSelectPlayer} />
       )}

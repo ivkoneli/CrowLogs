@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { RAIDS, MAIN_RAIDS, OTHER_RAIDS } from '../lib/raids.js'
+import { RAIDS, MAIN_RAIDS, OTHER_RAIDS, raidArt } from '../lib/raids.js'
 import { searchPlayers, extraRaids } from '../lib/rankings.js'
 import { searchMplusPlayers } from '../lib/mythicplus.js'
 import { searchRaidPlayers } from '../lib/raidBests.js'
@@ -8,6 +8,8 @@ import { selectionToHash, inAppClick } from '../lib/router.js'
 import logo from '../CrowsLogo.jpg'
 
 const KNOWN_RAID_NAMES = RAIDS.map((r) => r.name)
+// "New" pill on the Our Raids section until this date, then it goes away by itself.
+const OUR_RAIDS_NEW_UNTIL = Date.parse('2027-01-20')
 const OUR_RAIDS = [
   { view: 'guides', label: 'Raid Guides' },
   { view: 'raids', label: 'Raids' },
@@ -17,9 +19,14 @@ const OUR_RAIDS = [
 // One collapsible raid → boss list. Shared by the main sections and the
 // "Other" drawer so both render identically.
 function RaidGroup({ raid, selection, isOpen, onToggle, onSelectBoss }) {
+  const art = raidArt(raid.name)
   return (
     <div className="raid-group">
-      <button className="raid-header" onClick={() => onToggle(raid.name)}>
+      <button
+        className={`raid-header${art ? ' has-art' : ''}`}
+        style={art ? { '--raid-strip': `url(${art.strip})` } : undefined}
+        onClick={() => onToggle(raid.name)}
+      >
         <span className={`chevron ${isOpen ? 'open' : ''}`}>▸</span>
         <span>{raid.name}</span>
       </button>
@@ -140,7 +147,10 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
 
       <div className={`nav-section${raidsOpen ? ' open' : ''}`}>
         <button className="nav-section-title" onClick={() => setRaidsOpen((v) => !v)} aria-expanded={raidsOpen}>
-          <span>Our Raids</span>
+          <span>
+            Our Raids
+            {Date.now() < OUR_RAIDS_NEW_UNTIL && <span className="new-pill">New</span>}
+          </span>
           <span className={`chevron ${raidsOpen ? 'open' : ''}`}>▸</span>
         </button>
         {/* Always rendered, so the drop can animate open and shut. */}
@@ -238,7 +248,7 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
         href={selectionToHash({ view: 'api' })}
         onClick={inAppClick(() => onApi())}
       >
-        <span aria-hidden="true">{'</>'}</span> API for developers
+        API
       </a>
     </aside>
   )

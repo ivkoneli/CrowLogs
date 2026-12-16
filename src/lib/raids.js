@@ -29,6 +29,9 @@ export const RAIDS = [
   {
     name: 'The Emerald Nightmare',
     section: 'main',
+    // public/raids/<art>.webp (wide header, eye on the right) and <art>-strip.webp (sidebar
+    // strip, eye on the left), cut from the raid's loading screen.
+    art: 'emerald-nightmare',
     bosses: [
       'Nythendra',
       "Il'gynoth",
@@ -120,4 +123,12 @@ export function matchBoss(name) {
 
 export function difficultyFromId(id) {
   return DIFFICULTY_MAP[Number(id)] || DEFAULT_DIFFICULTY
+}
+
+// A raid's artwork ({ hero, strip } URLs), or null when it has none.
+export function raidArt(name) {
+  const art = RAIDS.find((r) => r.name === name)?.art
+  if (!art) return null
+  const base = `${import.meta.env.BASE_URL}raids/${art}`
+  return { hero: `${base}.webp`, strip: `${base}-strip.webp` }
 }
