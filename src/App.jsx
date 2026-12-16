@@ -4,6 +4,7 @@ import ImportPanel from './components/ImportPanel.jsx'
 import HomePage from './components/HomePage.jsx'
 import MythicRankingsPage from './components/MythicRankingsPage.jsx'
 import RaidGuidesPage from './components/RaidGuidesPage.jsx'
+import RaidWeeksPage from './components/RaidWeeksPage.jsx'
 import BossPage from './components/BossPage.jsx'
 import PlayerPage from './components/PlayerPage.jsx'
 import LogPage from './components/LogPage.jsx'
@@ -359,10 +360,12 @@ export default function App() {
         onHome={onHome}
         onRankings={() => onRankings()}
         onGuides={() => onGuide()}
+        onRaids={() => navigate({ view: 'raids' })}
+        onWrapped={() => navigate({ view: 'wrapped' })}
       />
 
       <main
-        className={`content ${selection.view === 'boss' || selection.view === 'log' || selection.view === 'upload' || selection.view === 'player' || selection.view === 'import' || selection.view === 'home' || selection.view === 'mplus' || selection.view === 'guides' ? 'content-wide' : ''}`}
+        className={`content ${selection.view === 'boss' || selection.view === 'log' || selection.view === 'upload' || selection.view === 'player' || selection.view === 'import' || selection.view === 'home' || selection.view === 'mplus' || selection.view === 'guides' || selection.view === 'raids' || selection.view === 'wrapped' ? 'content-wide' : ''}`}
       >
         {loading && selection.view !== 'home' && selection.view !== 'mplus' && selection.view !== 'guides' && <div className="empty-state">Loading rankings…</div>}
         {loadError && <div className="error">Couldn’t load rankings: {loadError}</div>}
@@ -384,6 +387,16 @@ export default function App() {
             />
           )}
           {selection.view === 'guides' && <RaidGuidesPage boss={selection.boss} onSelectGuide={onGuide} />}
+          {!loading && (selection.view === 'raids' || selection.view === 'wrapped') && (
+            <RaidWeeksPage
+              mode={selection.view}
+              fights={fights}
+              week={selection.week}
+              difficulty={selection.difficulty}
+              onNavigate={navigate}
+              onSelectPlayer={onSelectPlayer}
+            />
+          )}
           {!loading && selection.view === 'import' && (
             <ImportPanel onImported={onImported} shared={isShared} />
           )}

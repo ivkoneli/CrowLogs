@@ -42,7 +42,7 @@ function RaidGroup({ raid, selection, isOpen, onToggle, onSelectBoss }) {
   )
 }
 
-export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlayer, onImport, onHome, onRankings, onGuides, onClose }) {
+export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlayer, onImport, onHome, onRankings, onGuides, onRaids, onWrapped, onClose }) {
   const [query, setQuery] = useState('')
   // Current progression starts expanded; everything under "Other" starts collapsed.
   const [openRaids, setOpenRaids] = useState(() => new Set(MAIN_RAIDS.map((r) => r.name)))
@@ -127,16 +127,39 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
         M+ Rankings
       </a>
 
-      <a
-        className={`nav-link ${selection?.view === 'guides' ? 'on' : ''}`}
-        href={selectionToHash({ view: 'guides' })}
-        onClick={inAppClick(() => onGuides())}
-      >
-        <span className="nav-link-icon" aria-hidden="true">
-          📜
-        </span>
-        Raid Guides
-      </a>
+      <div className="nav-section">
+        <div className="nav-section-title">Our Raids</div>
+        <a
+          className={`nav-link ${selection?.view === 'guides' ? 'on' : ''}`}
+          href={selectionToHash({ view: 'guides' })}
+          onClick={inAppClick(() => onGuides())}
+        >
+          <span className="nav-link-icon" aria-hidden="true">
+            📜
+          </span>
+          Raid Guides
+        </a>
+        <a
+          className={`nav-link ${selection?.view === 'raids' ? 'on' : ''}`}
+          href={selectionToHash({ view: 'raids' })}
+          onClick={inAppClick(() => onRaids())}
+        >
+          <span className="nav-link-icon" aria-hidden="true">
+            ⚔️
+          </span>
+          Raids
+        </a>
+        <a
+          className={`nav-link ${selection?.view === 'wrapped' ? 'on' : ''}`}
+          href={selectionToHash({ view: 'wrapped' })}
+          onClick={inAppClick(() => onWrapped())}
+        >
+          <span className="nav-link-icon" aria-hidden="true">
+            🎁
+          </span>
+          Crows Wrapped
+        </a>
+      </div>
 
       <div className="search">
         <input

@@ -12,6 +12,8 @@
 //   #/log/<logId>/<started>   …opened on the encounter with that start time
 //   #/upload/<id>,<id>,…      the logs one upload was split into (pick one to open)
 //   #/guides[/<boss>]         raid guides (Emerald Nightmare), opened on that boss
+//   #/raids[/<difficulty>[/<week>]]   the guild's raids merged per lockout week (latest week)
+//   #/wrapped[/<week>]        Crows Wrapped: the Mythic progression weeks
 
 const seg = encodeURIComponent
 
@@ -31,6 +33,10 @@ export function selectionToHash(sel) {
       return '#/import'
     case 'guides':
       return sel.boss ? `#/guides/${seg(sel.boss)}` : '#/guides'
+    case 'raids':
+      return sel.difficulty ? `#/raids/${seg(sel.difficulty)}${sel.week ? `/${sel.week}` : ''}` : '#/raids'
+    case 'wrapped':
+      return sel.week ? `#/wrapped/${sel.week}` : '#/wrapped'
     case 'mplus': {
       // Filters, page and the highlighted player are all part of the address, so a
       // rankings view can be shared as-is. `realm` is a slug (evermoon / tauri / wod).
@@ -95,6 +101,8 @@ export function selectionFromHash(hash) {
   if (view === 'upload' && a) return { view: 'upload', logIds: a.split(',').filter(Boolean) }
   if (view === 'import') return { view: 'import' }
   if (view === 'guides') return { view: 'guides', boss: a || null }
+  if (view === 'raids') return { view: 'raids', difficulty: a || null, week: parseInt(b, 10) || null }
+  if (view === 'wrapped') return { view: 'wrapped', week: parseInt(a, 10) || null }
   return { view: 'home' }
 }
 

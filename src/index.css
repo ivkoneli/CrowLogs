@@ -5206,3 +5206,272 @@ a.mp-rank.link:hover {
     height: 36px;
   }
 }
+
+/* ---------- Our Raids: sidebar section, Raids (#/raids) and Crows Wrapped (#/wrapped) ---------- */
+.nav-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.55rem 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: rgba(139, 92, 246, 0.05);
+}
+.nav-section-title {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-2);
+  padding: 0 0.2rem 0.1rem;
+}
+.nav-section .nav-link + .nav-link {
+  margin-top: 0;
+}
+
+.rw-page {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+.rw-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 3rem 1rem;
+  margin-top: 1rem;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  color: var(--muted);
+  text-align: center;
+}
+.rw-empty strong {
+  color: var(--text);
+  font-size: 1.05rem;
+}
+
+/* Raids: difficulty chips + week stepper */
+.rw-raids {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 1.2rem;
+}
+.rw-diffs {
+  display: flex;
+  gap: 0.35rem;
+}
+.rw-diff {
+  padding: 0.25rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.82rem;
+  text-decoration: none;
+}
+.rw-diff:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.rw-diff.on {
+  color: var(--highlight);
+  border-color: var(--highlight);
+  background: rgba(92, 210, 255, 0.08);
+}
+.rw-stepper {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) auto minmax(110px, 1fr);
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  max-width: 760px;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.rw-arrow {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 1.05rem;
+  text-decoration: none;
+}
+.rw-arrow span {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.rw-arrow:last-child {
+  justify-self: end;
+}
+.rw-arrow:hover {
+  border-color: var(--accent);
+}
+.rw-arrow:hover span {
+  color: var(--accent-2);
+}
+.rw-arrow.off {
+  opacity: 0.25;
+}
+.rw-current {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.15rem;
+}
+.rw-current-week {
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+.rw-current-date {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.rw-current-sub,
+.rw-tile.milestone .rw-tile-sub {
+  color: #f5c451;
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+/* Crows Wrapped: hero + clickable week strip */
+.rw-wrapped {
+  margin-bottom: 1.4rem;
+}
+.rw-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.8rem 1.5rem;
+  padding: 1.1rem 1.3rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(139, 92, 246, 0.28), transparent 60%),
+    radial-gradient(90% 120% at 100% 100%, rgba(92, 210, 255, 0.14), transparent 60%), var(--panel);
+}
+.rw-hero h2 {
+  margin: 0;
+  font-size: 1.9rem;
+  letter-spacing: 0.01em;
+}
+.rw-hero p {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+}
+.rw-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.rw-stats span {
+  padding: 0.35rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(10, 7, 18, 0.55);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.rw-stats b {
+  color: var(--text);
+  font-size: 1.05rem;
+  margin-right: 0.15rem;
+}
+.rw-span {
+  margin: 0.55rem 0.2rem 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.rw-strip {
+  /* One row of weeks (columns set inline); scrolls sideways when the window is narrow. */
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding-bottom: 0.3rem;
+  overflow-x: auto;
+}
+.rw-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-height: 82px;
+  padding: 0.6rem 0.65rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.rw-tile:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.rw-tile.milestone {
+  border-color: rgba(245, 196, 81, 0.45);
+  background: linear-gradient(180deg, rgba(245, 196, 81, 0.08), transparent 70%), var(--panel);
+}
+.rw-tile.on {
+  border-color: var(--highlight);
+  box-shadow: 0 0 0 1px var(--highlight) inset, 0 0 18px rgba(92, 210, 255, 0.15);
+}
+.rw-tile.empty {
+  opacity: 0.55;
+  border-style: dashed;
+}
+.rw-tile-week {
+  font-weight: 800;
+}
+.rw-tile-date {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.rw-tile-sub {
+  margin-top: auto;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+
+/* Night dividers in a merged week's pull tabs */
+.tab-night {
+  flex-basis: 100%;
+  margin-top: 0.35rem;
+  padding: 0.15rem 0.2rem;
+  color: var(--accent-2);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.tab-night:first-child {
+  margin-top: 0;
+}
+@media (max-width: 760px) {
+  /* The pulls are one sideways strip here: a night is a small label inside it. */
+  .tab-night {
+    flex: none;
+    flex-basis: auto;
+    align-self: center;
+    margin: 0 0.1rem;
+    white-space: nowrap;
+  }
+  .rw-stepper {
+    grid-template-columns: auto 1fr auto;
+    gap: 0.5rem;
+    padding: 0.55rem;
+  }
+  .rw-arrow span {
+    display: none;
+  }
+}

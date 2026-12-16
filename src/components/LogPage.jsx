@@ -26,8 +26,13 @@ function combatResses(rows) {
 // time (unique within a log) — set by ranking/history row clicks and by shared
 // #/log/<id>/<started> URLs, where it arrives as a string. `onEncounterChange`
 // reports tab switches so the address bar can keep pointing at the visible pull.
-export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncounterChange, onBack, onDeleted, onChanged }) {
-  const log = useMemo(() => logSummary(fights, logId), [fights, logId])
+// `summary` (optional): an already-built log (logSummary's shape) to show instead of the
+// upload `logId` — e.g. a week of raids merged from several uploads. It has no upload of its
+// own, so the admin tools are off; `title`/`kicker` replace the heading lines and
+// `nightOf(encounter)` labels the pull tabs by night.
+export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncounterChange, onBack, onDeleted, onChanged, summary = null, title = null, kicker = null, header = null, nightOf = null }) {
+  const log = useMemo(() => summary || logSummary(fights, logId), [summary, fights, logId])
+  const admin = isAdmin() && !summary
   const focusIndex = useMemo(() => {
     if (focus?.started == null) return 0
     return Math.max(0, log.encounters.findIndex((e) => String(e.started) === String(focus.started)))
@@ -113,7 +118,7 @@ export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncoun
             <span className="back-arrow">←</span> Back
           </button>
         )}
-        {isAdmin() && (
+        {admin && (
           <button
             className="linkbtn rollback-link"
             onClick={handleRollback}
@@ -125,15 +130,23 @@ export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncoun
         )}
       </div>
       {rollback?.error && <div className="error">{rollback.error}</div>}
+      {header}
       <div className="page-head center">
         <h2 className="log-title">
-          {log.raid || 'Combat'} {difficulty && <span className="title-diff">{difficulty}</span>} Log
+          {title || (
+            <>
+              {log.raid || 'Combat'} {difficulty && <span className="title-diff">{difficulty}</span>} Log
+            </>
+          )}
         </h2>
         <p className="kills">
-          {log.day} · {log.encounters.length}{' '}
-          {log.encounters.length === 1 ? 'encounter' : 'encounters'}
+          {kicker || (
+            <>
+              {log.day} · {log.encounters.length} {log.encounters.length === 1 ? 'encounter' : 'encounters'}
+            </>
+          )}
         </p>
-        {isAdmin() && (
+        {admin && (
           <p
             className="addon-coverage"
             title="Players confirmed running CrowLogsHelper this raid (broadcast or inspected via the addon), out of everyone in the log."
@@ -146,7 +159,15 @@ export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncoun
 
       {log.encounters.length > 1 && (
         <div className="tabbar log-tabs" ref={tabsRef}>
-          {log.encounters.map((e, i) => (
+          {log.encounters.map((e, i) => {
+            const night = nightOf?.(e)
+            const newNight = night && (i === 0 || night !== nightOf(log.encounters[i - 1]))
+            return [
+              newNight && (
+                <span key={`n-${night}`} className="tab-night">
+                  {night}
+                </span>
+              ),
             <button
               key={e.key}
               className={`tab ${i === active ? 'active' : ''} ${e.kill ? '' : 'wipe'}`}
@@ -162,8 +183,9 @@ export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncoun
                   {e.bossPct != null ? fmtPct(e.bossPct) : '✕'}
                 </span>
               )}
-            </button>
-          ))}
+            </button>,
+            ]
+          })}
         </div>
       )}
 
@@ -238,7 +260,7 @@ export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncoun
                     // Admin-only data-provenance tag (inspect/armory; addon stays unmarked).
                     source={isAdmin() ? r.snapshotSrc : null}
                     action={
-                      isAdmin() && !r.pet ? (
+                      admin && !r.pet ? (
                         <button
                           className={`src-tag rank-toggle${r.discredited ? ' off' : ''}`}
                           disabled={marking === r.player}
