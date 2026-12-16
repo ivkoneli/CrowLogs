@@ -6,6 +6,7 @@ import { searchRaidPlayers } from '../lib/raidBests.js'
 import { classColor } from '../lib/classes.js'
 import { selectionToHash, inAppClick } from '../lib/router.js'
 import logo from '../CrowsLogo.jpg'
+import { Lights, SantaHat, FestiveSwitch } from './Festive.jsx'
 
 // "New" pill on the Our Raids section until this date, then it goes away by itself.
 const OUR_RAIDS_NEW_UNTIL = Date.parse('2027-01-20')
@@ -30,6 +31,7 @@ function RaidCard({ raid, selection, onSelectBoss }) {
       >
         <span className="raid-card-name">{raid.name}</span>
         <span className={`chevron ${open ? 'open' : ''}`}>▸</span>
+        <Lights className="xmas-lights-banner" width={230} spacing={30} />
       </button>
       <div className="raid-card-body" inert={open ? undefined : ''}>
         <ul className="boss-list">
@@ -103,24 +105,16 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
         ✕
       </button>
       <div className="brand" onClick={() => onHome()} role="button" tabIndex={0} title="Home: best Mythic+ runs">
-        <img className="brand-logo" src={logo} alt="Crows' Nest" />
+        <span className="brand-logo-wrap">
+          <img className="brand-logo" src={logo} alt="Crows' Nest" />
+          <SantaHat />
+        </span>
         <span className="brand-name">CrowLogs</span>
       </div>
 
       <button className="import-btn" onClick={() => onImport()}>
         ＋ Import combat log
       </button>
-
-      <a
-        className={`nav-link ${selection?.view === 'mplus' ? 'on' : ''}`}
-        href={selectionToHash({ view: 'mplus' })}
-        onClick={inAppClick(() => onRankings())}
-      >
-        <span className="nav-link-icon" aria-hidden="true">
-          🏆
-        </span>
-        M+ Rankings
-      </a>
 
       <div className="search">
         <label className="search-field">
@@ -168,27 +162,45 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
         {query && matches.length === 0 && !mplusPending && <p className="no-match">No player found</p>}
       </div>
 
-      <div className={`nav-section${raidsOpen ? ' open' : ''}`}>
-        <button className="nav-section-title" onClick={() => setRaidsOpen((v) => !v)} aria-expanded={raidsOpen}>
-          <span>
-            Our Raids
-            {Date.now() < OUR_RAIDS_NEW_UNTIL && <span className="new-pill">New</span>}
-          </span>
-          <span className={`chevron ${raidsOpen ? 'open' : ''}`}>▸</span>
-        </button>
-        {/* Always rendered, so the drop can animate open and shut. */}
-        <div className="nav-section-body" inert={raidsOpen ? undefined : ''}>
-          <div className="nav-section-inner">
-            {OUR_RAIDS.map(({ view, label }) => (
-              <a
-                key={view}
-                className={`nav-sublink ${selection?.view === view ? 'on' : ''}`}
-                href={selectionToHash({ view })}
-                onClick={inAppClick(() => ({ guides: onGuides, raids: onRaids, wrapped: onWrapped })[view]())}
-              >
-                {label}
-              </a>
-            ))}
+      <div className="nav-group">
+        <a
+          className={`nav-link ${selection?.view === 'mplus' ? 'on' : ''}`}
+          href={selectionToHash({ view: 'mplus' })}
+          onClick={inAppClick(() => onRankings())}
+        >
+          <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 4h8v5a4 4 0 0 1-8 0z" />
+            <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4" />
+          </svg>
+          M+ Rankings
+        </a>
+
+        <div className={`nav-section${raidsOpen ? ' open' : ''}`}>
+          <button className="nav-section-title" onClick={() => setRaidsOpen((v) => !v)} aria-expanded={raidsOpen}>
+            <span className="nav-section-label">
+              <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z" />
+                <path d="m9 11 2 2 4-4" />
+              </svg>
+              Our Raids
+              {Date.now() < OUR_RAIDS_NEW_UNTIL && <span className="new-pill">New</span>}
+            </span>
+            <span className={`chevron ${raidsOpen ? 'open' : ''}`}>▸</span>
+          </button>
+          {/* Always rendered, so the drop can animate open and shut. */}
+          <div className="nav-section-body" inert={raidsOpen ? undefined : ''}>
+            <div className="nav-section-inner">
+              {OUR_RAIDS.map(({ view, label }) => (
+                <a
+                  key={view}
+                  className={`nav-sublink ${selection?.view === view ? 'on' : ''}`}
+                  href={selectionToHash({ view })}
+                  onClick={inAppClick(() => ({ guides: onGuides, raids: onRaids, wrapped: onWrapped })[view]())}
+                >
+                  {label}
+                </a>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -199,13 +211,16 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
         ))}
       </nav>
 
-      <a
-        className={`sidebar-foot-link ${selection?.view === 'api' ? 'on' : ''}`}
-        href={selectionToHash({ view: 'api' })}
-        onClick={inAppClick(() => onApi())}
-      >
-        API
-      </a>
+      <div className="sidebar-foot">
+        <a
+          className={`sidebar-foot-link ${selection?.view === 'api' ? 'on' : ''}`}
+          href={selectionToHash({ view: 'api' })}
+          onClick={inAppClick(() => onApi())}
+        >
+          API
+        </a>
+        <FestiveSwitch />
+      </div>
     </aside>
   )
 }

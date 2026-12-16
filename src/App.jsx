@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Sidebar from './components/Sidebar.jsx'
+import { Lights } from './components/Festive.jsx'
 import ImportPanel from './components/ImportPanel.jsx'
 import HomePage from './components/HomePage.jsx'
 import MythicRankingsPage from './components/MythicRankingsPage.jsx'
@@ -339,6 +340,7 @@ export default function App() {
 
   return (
     <div className={`layout ${navMode}`}>
+      <Lights className="xmas-lights-top" />
       {!navDocked && (
         <header className="topbar">
           <button className="nav-toggle" onClick={openNav} aria-label="Open menu" aria-expanded={drawerOpen}>
