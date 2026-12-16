@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import LogPage from './LogPage.jsx'
 import { crowsWeeks, wrappedWeeks, crowsLogs, realDate, fmtNight, fmtRange, shortBoss, WRAPPED } from '../lib/raidWeeks.js'
 import { DIFFICULTIES } from '../lib/raids.js'
@@ -49,6 +49,64 @@ function WeekLog({ week, difficulty, fights, onSelectPlayer, header }) {
       nightOf={nightOf}
       onSelectPlayer={onSelectPlayer}
     />
+  )
+}
+
+// ── The gift: Crows Wrapped opens wrapped; a click shakes it, pops the lid in a burst of
+// confetti and lets the page fade in. Unwrapped once per browser session (switching weeks
+// or coming back doesn't wrap it again).
+const GIFT_KEY = 'crowlogs.wrapped.unwrapped'
+const CONFETTI_COLORS = ['#8b5cf6', '#a78bfa', '#5cd2ff', '#f5c451', '#4cd07d', '#ec4899']
+const CONFETTI = Array.from({ length: 34 }, (_, i) => {
+  const a = (i / 34) * Math.PI * 2 + (i % 3) * 0.21
+  const d = 120 + ((i * 53) % 110)
+  return { x: Math.cos(a) * d, y: Math.sin(a) * d - 60, r: (i * 97) % 540 - 270, c: CONFETTI_COLORS[i % CONFETTI_COLORS.length], w: i % 2 ? 11 : 15, delay: (i % 5) * 0.03 }
+})
+
+function readUnwrapped() {
+  try {
+    return sessionStorage.getItem(GIFT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function Gift({ children }) {
+  const [phase, setPhase] = useState(() => (readUnwrapped() ? 'open' : 'wrapped'))
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const unwrap = () => {
+    if (phase !== 'wrapped') return
+    try {
+      sessionStorage.setItem(GIFT_KEY, '1')
+    } catch {
+      /* private mode: it just wraps again next time */
+    }
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (calm) return setPhase('open')
+    setPhase('opening')
+    timer.current = setTimeout(() => setPhase('open'), 1250)
+  }
+  if (phase === 'open') return <div className="rw-reveal">{children}</div>
+  return (
+    <div className={`gift-stage ${phase}`}>
+      <button className="gift" onClick={unwrap} aria-label="Unwrap Crows Wrapped">
+        <span className="gift-glow" aria-hidden="true" />
+        <span className="gift-lid" aria-hidden="true">
+          <span className="gift-bow left" />
+          <span className="gift-bow right" />
+          <span className="gift-knot" />
+        </span>
+        <span className="gift-body" aria-hidden="true" />
+        <span className="gift-confetti" aria-hidden="true">
+          {CONFETTI.map((p, i) => (
+            <i key={i} style={{ '--x': `${p.x}px`, '--y': `${p.y}px`, '--r': `${p.r}deg`, '--c': p.c, '--w': `${p.w}px`, animationDelay: `${0.42 + p.delay}s` }} />
+          ))}
+        </span>
+      </button>
+      <p className="gift-title">Crows Wrapped</p>
+      <p className="gift-hint">{phase === 'opening' ? 'Unwrapping…' : 'Our Mythic Emerald Nightmare, week by week. Click the gift to open it.'}</p>
+    </div>
   )
 }
 
@@ -165,7 +223,9 @@ export default function RaidWeeksPage({ mode, fights, week, difficulty, onNaviga
   return (
     <div className="rw-page">
       {mode === 'wrapped' ? (
-        <Wrapped fights={fights} week={week} onNavigate={onNavigate} onSelectPlayer={onSelectPlayer} />
+        <Gift>
+          <Wrapped fights={fights} week={week} onNavigate={onNavigate} onSelectPlayer={onSelectPlayer} />
+        </Gift>
       ) : (
         <Raids fights={fights} week={week} difficulty={difficulty} onNavigate={onNavigate} onSelectPlayer={onSelectPlayer} />
       )}

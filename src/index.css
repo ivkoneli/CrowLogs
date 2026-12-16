@@ -5209,24 +5209,73 @@ a.mp-rank.link:hover {
 
 /* ---------- Our Raids: sidebar section, Raids (#/raids) and Crows Wrapped (#/wrapped) ---------- */
 .nav-section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.55rem 0.5rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: 11px;
-  background: rgba(139, 92, 246, 0.05);
+  background: var(--panel-2);
+  transition: border-color 0.15s;
+}
+.nav-section:hover,
+.nav-section.open {
+  border-color: rgba(139, 92, 246, 0.55);
 }
 .nav-section-title {
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--accent-2);
-  padding: 0 0.2rem 0.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
-.nav-section .nav-link + .nav-link {
-  margin-top: 0;
+.nav-section-title:hover {
+  color: var(--accent-2);
+}
+/* The drop: rows animate from 0 to the links' height. */
+.nav-section-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s ease;
+}
+.nav-section.open .nav-section-body {
+  grid-template-rows: 1fr;
+}
+.nav-section-inner {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0 0.45rem;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.2s ease, transform 0.25s ease, padding 0.28s ease;
+}
+.nav-section.open .nav-section-inner {
+  padding: 0 0.45rem 0.45rem;
+  opacity: 1;
+  transform: none;
+}
+.nav-sublink {
+  padding: 0.3rem 0.6rem;
+  border-radius: 7px;
+  border-left: 2px solid transparent;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.12s, background 0.12s, border-color 0.12s;
+}
+.nav-sublink:hover {
+  color: var(--text);
+  background: rgba(139, 92, 246, 0.1);
+}
+.nav-sublink.on {
+  color: var(--highlight);
+  border-left-color: var(--highlight);
+  background: rgba(92, 210, 255, 0.07);
 }
 
 .rw-page {
@@ -5474,4 +5523,194 @@ a.mp-rank.link:hover {
   .rw-arrow span {
     display: none;
   }
+}
+
+/* ---------- Crows Wrapped gift (click to unwrap) ---------- */
+.gift-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 68vh;
+  text-align: center;
+}
+.gift {
+  position: relative;
+  width: 200px;
+  height: 190px;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  animation: gift-bob 2.6s ease-in-out infinite, gift-wiggle 4.2s ease-in-out 1.2s infinite;
+}
+.gift:focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: 10px;
+  border-radius: 16px;
+}
+.gift-glow {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 260px;
+  height: 260px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.45), rgba(92, 210, 255, 0.12) 45%, transparent 70%);
+  filter: blur(6px);
+  animation: gift-pulse 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.gift-body {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 0;
+  height: 112px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, transparent 43%, #5cd2ff 43%, #5cd2ff 57%, transparent 57%),
+    linear-gradient(160deg, #8b5cf6, #5b21b6 70%);
+  box-shadow: inset 0 -10px 18px rgba(0, 0, 0, 0.25), 0 14px 30px rgba(0, 0, 0, 0.45);
+}
+.gift-lid {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 106px;
+  height: 38px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, transparent 44%, #7ddcff 44%, #7ddcff 56%, transparent 56%),
+    linear-gradient(160deg, #a78bfa, #6d28d9 75%);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.35);
+  transform-origin: 30% 100%;
+  z-index: 2;
+}
+.gift-bow {
+  position: absolute;
+  bottom: 30px;
+  width: 46px;
+  height: 34px;
+  border: 9px solid #5cd2ff;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+}
+.gift-bow.left {
+  right: 50%;
+  transform: rotate(-22deg);
+  transform-origin: right bottom;
+}
+.gift-bow.right {
+  left: 50%;
+  transform: rotate(22deg);
+  transform-origin: left bottom;
+}
+.gift-knot {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  width: 18px;
+  height: 16px;
+  margin-left: -9px;
+  border-radius: 6px;
+  background: #3fb8e8;
+}
+.gift-confetti {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  pointer-events: none;
+}
+.gift-confetti i {
+  position: absolute;
+  width: var(--w);
+  height: calc(var(--w) * 0.55);
+  border-radius: 2px;
+  background: var(--c);
+  opacity: 0;
+}
+.gift-title {
+  margin: 1.6rem 0 0.2rem;
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.gift-hint {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Opening: shake, lid flies off, box sinks, confetti bursts. */
+.gift-stage.opening .gift {
+  animation: gift-shake 0.45s ease-in-out;
+  cursor: default;
+}
+.gift-stage.opening .gift-lid {
+  animation: gift-lid-off 0.75s cubic-bezier(0.2, 0.7, 0.3, 1) 0.42s forwards;
+}
+.gift-stage.opening .gift-body {
+  animation: gift-sink 0.6s ease-in 0.6s forwards;
+}
+.gift-stage.opening .gift-glow {
+  animation: gift-flash 0.9s ease-out 0.4s forwards;
+}
+.gift-stage.opening .gift-confetti i {
+  animation-name: gift-confetti;
+  animation-duration: 0.85s;
+  animation-timing-function: cubic-bezier(0.15, 0.6, 0.35, 1);
+  animation-fill-mode: forwards;
+}
+.gift-stage.opening .gift-title,
+.gift-stage.opening .gift-hint {
+  transition: opacity 0.5s ease 0.6s;
+  opacity: 0;
+}
+.rw-reveal {
+  animation: rw-reveal 0.6s ease both;
+}
+
+@keyframes gift-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes gift-wiggle {
+  0%, 82%, 100% { rotate: 0deg; }
+  85% { rotate: -6deg; }
+  88% { rotate: 6deg; }
+  91% { rotate: -4deg; }
+  94% { rotate: 3deg; }
+}
+@keyframes gift-pulse {
+  0%, 100% { opacity: 0.7; transform: translate(-50%, -50%) scale(0.92); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+}
+@keyframes gift-shake {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-9deg) scale(1.04); }
+  40% { transform: rotate(8deg) scale(1.06); }
+  60% { transform: rotate(-6deg) scale(1.06); }
+  80% { transform: rotate(4deg) scale(1.04); }
+}
+@keyframes gift-lid-off {
+  to { transform: translate(-70px, -170px) rotate(-48deg); opacity: 0; }
+}
+@keyframes gift-sink {
+  to { transform: translateY(30px) scale(0.7); opacity: 0; }
+}
+@keyframes gift-flash {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  40% { opacity: 1; transform: translate(-50%, -50%) scale(2.4); filter: blur(2px) brightness(1.6); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(3.2); }
+}
+@keyframes gift-confetti {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0) scale(0.4); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 60px)) rotate(var(--r)) scale(1); }
+}
+@keyframes rw-reveal {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); filter: blur(5px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gift, .gift-glow { animation: none; }
+  .rw-reveal { animation: none; }
 }

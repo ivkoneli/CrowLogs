@@ -8,6 +8,11 @@ import { selectionToHash, inAppClick } from '../lib/router.js'
 import logo from '../CrowsLogo.jpg'
 
 const KNOWN_RAID_NAMES = RAIDS.map((r) => r.name)
+const OUR_RAIDS = [
+  { view: 'guides', label: 'Raid Guides' },
+  { view: 'raids', label: 'Raids' },
+  { view: 'wrapped', label: 'Crows Wrapped' },
+]
 
 // One collapsible raid → boss list. Shared by the main sections and the
 // "Other" drawer so both render identically.
@@ -47,6 +52,12 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
   // Current progression starts expanded; everything under "Other" starts collapsed.
   const [openRaids, setOpenRaids] = useState(() => new Set(MAIN_RAIDS.map((r) => r.name)))
   const [otherOpen, setOtherOpen] = useState(false)
+  // "Our Raids" starts folded, unless the page open is one of its own.
+  const inOurRaids = OUR_RAIDS.some((o) => o.view === selection?.view)
+  const [raidsOpen, setRaidsOpen] = useState(inOurRaids)
+  useEffect(() => {
+    if (inOurRaids) setRaidsOpen(true)
+  }, [inOurRaids])
 
   // Retired raids plus any raid not in the registry (unrecognized encounters,
   // target dummies) share the "Other" drawer.
@@ -127,38 +138,26 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
         M+ Rankings
       </a>
 
-      <div className="nav-section">
-        <div className="nav-section-title">Our Raids</div>
-        <a
-          className={`nav-link ${selection?.view === 'guides' ? 'on' : ''}`}
-          href={selectionToHash({ view: 'guides' })}
-          onClick={inAppClick(() => onGuides())}
-        >
-          <span className="nav-link-icon" aria-hidden="true">
-            📜
-          </span>
-          Raid Guides
-        </a>
-        <a
-          className={`nav-link ${selection?.view === 'raids' ? 'on' : ''}`}
-          href={selectionToHash({ view: 'raids' })}
-          onClick={inAppClick(() => onRaids())}
-        >
-          <span className="nav-link-icon" aria-hidden="true">
-            ⚔️
-          </span>
-          Raids
-        </a>
-        <a
-          className={`nav-link ${selection?.view === 'wrapped' ? 'on' : ''}`}
-          href={selectionToHash({ view: 'wrapped' })}
-          onClick={inAppClick(() => onWrapped())}
-        >
-          <span className="nav-link-icon" aria-hidden="true">
-            🎁
-          </span>
-          Crows Wrapped
-        </a>
+      <div className={`nav-section${raidsOpen ? ' open' : ''}`}>
+        <button className="nav-section-title" onClick={() => setRaidsOpen((v) => !v)} aria-expanded={raidsOpen}>
+          <span>Our Raids</span>
+          <span className={`chevron ${raidsOpen ? 'open' : ''}`}>▸</span>
+        </button>
+        {/* Always rendered, so the drop can animate open and shut. */}
+        <div className="nav-section-body" inert={raidsOpen ? undefined : ''}>
+          <div className="nav-section-inner">
+            {OUR_RAIDS.map(({ view, label }) => (
+              <a
+                key={view}
+                className={`nav-sublink ${selection?.view === view ? 'on' : ''}`}
+                href={selectionToHash({ view })}
+                onClick={inAppClick(() => ({ guides: onGuides, raids: onRaids, wrapped: onWrapped })[view]())}
+              >
+                {label}
+              </a>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="search">
