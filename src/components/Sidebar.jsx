@@ -123,12 +123,24 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
       </a>
 
       <div className="search">
-        <input
-          type="text"
-          placeholder="Search player…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <label className="search-field">
+          <svg className="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="M15.5 15.5 20 20" />
+          </svg>
+          <input
+            type="text"
+            placeholder="Search player…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query && (
+            <button type="button" className="search-clear" onClick={() => setQuery('')} aria-label="Clear search">
+              ✕
+            </button>
+          )}
+          <span className="search-line" aria-hidden="true" />
+        </label>
         {matches.length > 0 && (
           <ul className="search-results">
             {matches.map((m) => (

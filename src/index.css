@@ -6228,38 +6228,112 @@ a.mp-rank.link:hover {
   background: rgba(92, 210, 255, 0.06);
   box-shadow: inset 2px 0 0 var(--highlight);
 }
+/* Search: icon, soft field, and a glow + gradient underline that grows in on focus. */
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: rgba(10, 7, 18, 0.45);
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.search-field:hover {
+  background: rgba(139, 92, 246, 0.08);
+}
+.search-field:focus-within {
+  background: rgba(139, 92, 246, 0.12);
+  box-shadow: 0 6px 18px -8px rgba(92, 210, 255, 0.45), inset 0 0 0 1px rgba(139, 92, 246, 0.35);
+}
+.search-icon {
+  position: absolute;
+  left: 0.6rem;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  pointer-events: none;
+  transition: stroke 0.2s, transform 0.2s;
+}
+.search-field:focus-within .search-icon {
+  stroke: var(--highlight);
+  transform: scale(1.1);
+}
 .sidebar .search input {
+  width: 100%;
   border: none;
+  border-radius: 0;
   border-bottom: 1px solid var(--border);
   background: transparent;
-  padding-left: 0.6rem;
+  padding: 0.55rem 1.9rem 0.55rem 2rem;
+  color: var(--text);
+  outline: none;
 }
-.sidebar .search input:focus {
-  border-bottom-color: var(--accent);
+.sidebar .search input::placeholder {
+  color: var(--muted);
+  transition: opacity 0.2s, transform 0.2s;
 }
+.sidebar .search input:focus::placeholder {
+  opacity: 0.45;
+}
+.search-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--highlight));
+  transform: scaleX(0);
+  transition: transform 0.3s ease;
+  pointer-events: none;
+}
+.search-field:focus-within .search-line {
+  transform: scaleX(1);
+}
+.search-clear {
+  position: absolute;
+  right: 0.35rem;
+  padding: 0.15rem 0.35rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.search-clear:hover {
+  color: var(--text);
+}
+
+/* Our Raids: a tinted panel with an accent edge, so the section reads as its own block. */
 .sidebar .nav-section {
   border: none;
   border-radius: 0;
-  background: transparent;
+  background: linear-gradient(100deg, rgba(139, 92, 246, 0.2), rgba(92, 210, 255, 0.06) 75%);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 .sidebar .nav-section-title {
-  padding: 0.5rem 0.6rem;
+  padding: 0.55rem 0.7rem;
 }
 .sidebar .nav-section-title:hover {
-  background: rgba(139, 92, 246, 0.08);
+  background: rgba(139, 92, 246, 0.12);
 }
 .sidebar .nav-section.open .nav-section-inner {
-  padding: 0 0 0.2rem;
+  padding: 0 0 0.35rem;
 }
 .sidebar .nav-section-inner {
   padding: 0;
 }
 .sidebar .nav-sublink {
   border-radius: 0;
-  padding: 0.32rem 0.6rem 0.32rem 1.2rem;
+  border-left: none;
+  padding: 0.34rem 0.7rem 0.34rem 1.4rem;
+}
+.sidebar .nav-sublink:hover {
+  background: rgba(139, 92, 246, 0.14);
 }
 .sidebar .nav-sublink.on {
-  border-left-color: transparent;
+  color: var(--highlight);
+  background: rgba(92, 210, 255, 0.08);
   box-shadow: inset 2px 0 0 var(--highlight);
 }
 
@@ -6319,7 +6393,7 @@ a.mp-rank.link:hover {
   margin-top: 0.25rem;
 }
 .raid-card .boss-item {
-  padding: 0.36rem 0.9rem;
+  padding: 0.36rem 0.9rem 0.36rem 1.6rem;
   border-radius: 0;
   font-size: 0.88rem;
 }
