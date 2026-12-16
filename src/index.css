@@ -85,6 +85,7 @@ code {
    page (.nav-drawer). App.jsx picks the mode from the window width, the page (the profile
    needs more room) and whether the user closed it. */
 .layout {
+  --topbar-h: 48px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-height: 100vh;
@@ -99,7 +100,10 @@ code {
 }
 .layout.nav-drawer .sidebar {
   position: fixed;
-  top: 0;
+  /* Opens below the top bar, which stays on top with its ☰ button. */
+  top: var(--topbar-h);
+  height: calc(100vh - var(--topbar-h));
+  height: calc(100dvh - var(--topbar-h));
   left: 0;
   z-index: 90;
   width: min(300px, 86vw);
@@ -107,7 +111,7 @@ code {
 }
 .nav-backdrop {
   position: fixed;
-  inset: 0;
+  inset: var(--topbar-h) 0 0 0;
   z-index: 85;
   background: rgba(5, 3, 10, 0.6);
 }
@@ -118,7 +122,7 @@ code {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  height: 48px;
+  height: var(--topbar-h);
   padding: 0 1rem;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
