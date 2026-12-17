@@ -220,31 +220,39 @@ async function hashIp(ip: string) {
   return [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-// Posts one newly uploaded log to the Discord feed: who uploaded it, the raid, and each
-// boss with its best result. Best effort, never fails the import.
+// Posts one newly uploaded log to the Discord feed: who uploaded it, the raid, and one line per
+// boss attempted that night (wipes and whether it died). Best effort, never fails the import.
 async function announceLog(logid: string, rows: Record<string, unknown>[], uploader: string | null) {
   if (!DISCORD_UPLOAD_WEBHOOK) return
   const first = rows.reduce((a, b) => ((b.started as number) < (a.started as number) ? b : a))
-  const bosses = new Map<string, { kill: boolean; pulls: Set<unknown> }>()
+  // pulls are told apart by start time; a boss counts as killed if any of its pulls was a kill
+  const bosses = new Map<string, { kill: boolean; pulls: Map<unknown, boolean>; firstPull: number }>()
   for (const r of rows) {
     const key = `${str(r.boss) || '?'}${r.difficulty ? ` (${str(r.difficulty)})` : ''}`
-    const b = bosses.get(key) || { kill: false, pulls: new Set() }
-    b.kill ||= r.kill === true
-    b.pulls.add(r.started)
+    const b = bosses.get(key) || { kill: false, pulls: new Map(), firstPull: Infinity }
+    const kill = r.kill === true
+    b.kill ||= kill
+    b.pulls.set(r.started, (b.pulls.get(r.started) || false) || kill)
+    b.firstPull = Math.min(b.firstPull, Number(r.started) || Infinity)
     bosses.set(key, b)
   }
   const players = new Set(rows.filter((r) => !r.pet).map((r) => str(r.player))).size
-  const lines = [...bosses.entries()].map(
-    ([name, b]) => `${b.kill ? '✅' : '❌'} ${name}${b.pulls.size > 1 ? ` · ${b.pulls.size} pulls` : ''}`,
-  )
+  const lines = [...bosses.entries()]
+    .sort((a, b) => a[1].firstPull - b[1].firstPull)
+    .map(([name, b]) => {
+      const wipes = [...b.pulls.values()].filter((k) => !k).length
+      return `**${name}** : ${wipes} wipe${wipes === 1 ? '' : 's'} : ${b.kill ? '✅ Kill' : '❌ No kill'}`
+    })
+  const kills = [...bosses.values()].filter((b) => b.kill).length
   const embed = {
     title: `📥 ${[first.raid, first.day].filter(Boolean).join(' · ') || 'New log'}`.slice(0, 250),
     url: `${SITE_URL}#/log/${encodeURIComponent(logid)}`,
     color: 0xd97757,
     fields: [
-      { name: 'Uploader', value: uploader ? `**${uploader}**` : '_nepoznat (bez addon fajla)_', inline: true },
-      { name: 'Igrači', value: String(players), inline: true },
-      { name: 'Bossovi', value: lines.join('\n').slice(0, 1000) || '—' },
+      { name: 'Uploader', value: uploader ? `**${uploader}**` : '_unknown (no addon file)_', inline: true },
+      { name: 'Players', value: String(players), inline: true },
+      { name: 'Bosses killed', value: `${kills} / ${bosses.size}`, inline: true },
+      { name: 'Bosses attempted', value: lines.join('\n').slice(0, 1024) || '—' },
     ],
     timestamp: new Date().toISOString(),
   }
