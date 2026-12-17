@@ -136,9 +136,11 @@ function Wipes({ s }) {
       <p className="ws-sub ws-up" style={{ '--d': '0.6s' }}>
         wipes. We ran back every single time.
       </p>
-      <div className="ws-dots" aria-hidden="true">
+      {/* one animation for the whole wall (a mask sweeping down row by row): hundreds of
+          separately animated squares made the card stutter */}
+      <div className="ws-dots" aria-hidden="true" style={{ '--rows': Math.ceil(dots.length / 18) }}>
         {dots.map((t, i) => (
-          <i key={i} className={t === 'k' ? 'kill' : t === 'r' ? 'reset' : ''} style={{ '--d': `${0.8 + i * (1.6 / dots.length)}s` }} />
+          <i key={i} className={t === 'k' ? 'kill' : t === 'r' ? 'reset' : ''} />
         ))}
       </div>
       <p className="ws-foot ws-up" style={{ '--d': '2.6s' }}>
