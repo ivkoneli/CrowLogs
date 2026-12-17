@@ -6976,19 +6976,10 @@ html.festive .gift-confetti i:nth-child(3n) {
 
 /* 3 wipes */
 .ws-dots {
-  display: grid;
-  grid-template-columns: repeat(18, 1fr);
-  gap: 3px;
+  display: block;
+  width: 100%;
   margin-top: 0.8rem;
-  animation: ws-rows 1.8s steps(var(--rows)) 0.8s both;
 }
-.ws-dots i {
-  aspect-ratio: 1;
-  border-radius: 2px;
-  background: #e2566b;
-}
-.ws-dots i.reset { background: rgba(226, 86, 107, 0.38); }
-.ws-dots i.kill { background: #f5d36b; outline: 1px solid rgba(255, 236, 160, 0.8); }
 
 /* 4 nemesis */
 .ws-boss {
@@ -7252,7 +7243,6 @@ html.festive .gift-confetti i:nth-child(3n) {
   50% { transform: translate(260px, -14px); }
   100% { transform: translate(560px, 6px); }
 }
-@keyframes ws-rows { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes ws-tick { from { opacity: 0; transform: scaleY(0); } }
 @keyframes ws-drain { to { width: var(--to); } }
 @keyframes ws-stamp { to { opacity: 1; transform: rotate(-12deg) scale(1); } }

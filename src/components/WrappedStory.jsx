@@ -124,6 +124,75 @@ function Grind({ s }) {
   )
 }
 
+// The wall of pulls, drawn on a canvas: each square pops in after the one before it. As
+// hundreds of animated elements it stuttered; one canvas redrawn per frame stays smooth.
+const COLS = 18
+const GAP = 3
+const FILL = { w: '#e2566b', r: 'rgba(226, 86, 107, 0.38)', k: '#f5d36b' }
+function WipeWall({ pulls, delay = 800, spread = 1600, pop = 320 }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const canvas = ref.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    const rows = Math.ceil(pulls.length / COLS)
+    let raf
+    let size = 0
+    const fit = () => {
+      const w = canvas.clientWidth
+      const dpr = window.devicePixelRatio || 1
+      size = (w - GAP * (COLS - 1)) / COLS
+      const h = rows * size + (rows - 1) * GAP
+      canvas.style.height = `${h}px`
+      canvas.width = Math.round(w * dpr)
+      canvas.height = Math.round(h * dpr)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    }
+    fit()
+    const t0 = performance.now()
+    const draw = (now) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      let busy = false
+      pulls.forEach((t, i) => {
+        const start = delay + (i * spread) / pulls.length
+        let x = calm() ? 1 : (now - t0 - start) / pop
+        if (x < 1) busy = true
+        if (x <= 0) return
+        x = Math.min(1, x)
+        // ease-out with a little overshoot, like a pop
+        const k = 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2)
+        const cx = (i % COLS) * (size + GAP) + size / 2
+        const cy = Math.floor(i / COLS) * (size + GAP) + size / 2
+        const s = size * k
+        ctx.globalAlpha = Math.min(1, x * 2)
+        ctx.fillStyle = FILL[t] || FILL.w
+        if (t === 'k') {
+          ctx.shadowColor = '#f5d36b'
+          ctx.shadowBlur = 8
+        }
+        ctx.beginPath()
+        ctx.roundRect(cx - s / 2, cy - s / 2, s, s, 2)
+        ctx.fill()
+        ctx.shadowBlur = 0
+      })
+      ctx.globalAlpha = 1
+      if (busy) raf = requestAnimationFrame(draw)
+    }
+    raf = requestAnimationFrame(draw)
+    const ro = new ResizeObserver(() => {
+      fit()
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(draw)
+    })
+    ro.observe(canvas)
+    return () => {
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+    }
+  }, [pulls, delay, spread, pop])
+  return <canvas ref={ref} className="ws-dots" aria-hidden="true" />
+}
+
 function Wipes({ s }) {
   // one tile per pull, in order: a wall of red with the gold kills in it
   const dots = s.sequence
@@ -136,13 +205,7 @@ function Wipes({ s }) {
       <p className="ws-sub ws-up" style={{ '--d': '0.6s' }}>
         wipes. We ran back every single time.
       </p>
-      {/* one animation for the whole wall (a mask sweeping down row by row): hundreds of
-          separately animated squares made the card stutter */}
-      <div className="ws-dots" aria-hidden="true" style={{ '--rows': Math.ceil(dots.length / 18) }}>
-        {dots.map((t, i) => (
-          <i key={i} className={t === 'k' ? 'kill' : t === 'r' ? 'reset' : ''} />
-        ))}
-      </div>
+      <WipeWall pulls={dots} />
       <p className="ws-foot ws-up" style={{ '--d': '2.6s' }}>
         Every square is a pull: {s.kills} gold kills{s.resets ? `, ${s.resets} faded resets` : ''}
       </p>
