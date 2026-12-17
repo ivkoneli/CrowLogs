@@ -1554,6 +1554,26 @@ code {
   background: transparent;
   cursor: help;
 }
+/* A wipe that looks like a reset (rankings.js resetReason): a guess, so it stays quiet. */
+.result-badge.reset {
+  margin-left: 0.35rem;
+  color: #d9a441;
+  border: 1px solid rgba(217, 164, 65, 0.4);
+  background: rgba(217, 164, 65, 0.08);
+  cursor: help;
+}
+.tab .reset-dot {
+  margin-left: 0.25rem;
+  padding: 0 0.25rem;
+  border-radius: 3px;
+  color: #d9a441;
+  border: 1px solid rgba(217, 164, 65, 0.45);
+  font-size: 0.62em;
+  font-weight: 700;
+}
+.tab.wipe.reset {
+  opacity: 0.6;
+}
 /* Wipe encounters in the log tab bar */
 .tab.wipe {
   color: #b06; /* dimmed reddish until hovered/active */

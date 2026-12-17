@@ -170,7 +170,7 @@ export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncoun
               ),
             <button
               key={e.key}
-              className={`tab ${i === active ? 'active' : ''} ${e.kill ? '' : 'wipe'}`}
+              className={`tab ${i === active ? 'active' : ''} ${e.kill ? '' : 'wipe'} ${e.reset ? 'reset' : ''}`}
               onClick={() => {
                 setActive(i)
                 onEncounterChange?.(e.started)
@@ -181,6 +181,11 @@ export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncoun
               {!e.kill && (
                 <span className="wipe-dot" title={e.bossPct != null ? `Wipe with ${e.bossPctOf || 'the boss'} at ${fmtPct(e.bossPct)}` : 'Wipe'}>
                   {e.bossPct != null ? fmtPct(e.bossPct) : '✕'}
+                </span>
+              )}
+              {e.reset && (
+                <span className="reset-dot" title={`Reset (a guess): ${e.reset}`}>
+                  R
                 </span>
               )}
             </button>,
@@ -199,6 +204,11 @@ export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncoun
               ) : (
                 <span className="result-badge wipe">
                   Wipe{enc.bossPct != null && ` · ${enc.bossPctOf ? 'Eye ' : ''}${fmtPct(enc.bossPct)}`}
+                </span>
+              )}
+              {enc.reset && (
+                <span className="result-badge reset" title={`A guess: ${enc.reset}`}>
+                  Reset
                 </span>
               )}
             </h3>

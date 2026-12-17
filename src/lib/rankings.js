@@ -260,6 +260,16 @@ export function logSummary(fights, logId) {
   }
   // Rows are returned unsorted-by-metric; the view sorts by the active meter.
   const encounters = [...byEncounter.values()].sort((a, b) => a.started - b.started)
+
+  // A wipe the raid meant to end gets a "Reset" tag (a guess from the pull itself, nothing stored).
+  // The raid's size is the most players on any pull of that difficulty in the log.
+  const raidSize = new Map()
+  for (const e of encounters) {
+    const n = e.rows.filter((r) => !r.pet).length
+    raidSize.set(e.difficulty, Math.max(raidSize.get(e.difficulty) || 0, n))
+  }
+  for (const e of encounters) e.reset = resetReason(e, raidSize.get(e.difficulty))
+
   return {
     logId,
     day,
@@ -269,6 +279,41 @@ export function logSummary(fights, logId) {
     playerCount: players.size,
     addonCount: addonPlayers.size,
   }
+}
+
+// Thresholds for telling a reset (a pull the raid ended on purpose) from a real wipe.
+const RESET = {
+  fewPlayers: 0.6, // under this share of the raid in the fight: a pull by mistake
+  quickSeconds: 30, // ended this fast…
+  untouchedPct: 90, // …with the boss still at or above this % left
+  aliveShare: 0.25, // under this share of the raid died: the raid called it…
+  aliveMinPct: 30, // …while the boss still had this much left (lower = a real try)
+}
+
+/**
+ * Why a wipe looks like a reset, or null for a real wipe (and for kills). A guess from the pull:
+ * players in the fight, length, boss health left and (from 2026-11-28 on) how many died.
+ * Il'gynoth's Heart isn't fought from the pull, so its % doesn't count against a reset.
+ */
+export function resetReason(enc, raidSize) {
+  if (enc.kill) return null
+  const players = enc.rows.filter((r) => !r.pet)
+  const seconds = Math.round(enc.duration / 1000)
+  const pct = enc.bossPct
+  const heart = /Il'gynoth/i.test(enc.boss) && !enc.bossPctOf
+
+  if (raidSize >= 5 && players.length < raidSize * RESET.fewPlayers)
+    return `Only ${players.length} of ${raidSize} players were in the fight`
+
+  if (!heart && seconds < RESET.quickSeconds && (pct == null || pct >= RESET.untouchedPct))
+    return `Ended after ${seconds}s with the boss barely touched`
+
+  if (players.length && players.every((r) => r.deaths)) {
+    const died = players.filter((r) => r.deaths.some((d) => !d.res && !d.cheat)).length
+    if (died < raidSize * RESET.aliveShare && (heart || pct == null || pct >= RESET.aliveMinPct))
+      return `Only ${died} of ${players.length} died: the raid called it`
+  }
+  return null
 }
 
 // Split a ranked list into spec groups (e.g. Fury Warrior / Arms Warrior),

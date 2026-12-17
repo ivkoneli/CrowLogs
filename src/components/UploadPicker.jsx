@@ -15,6 +15,7 @@ export default function UploadPicker({ fights, logIds, onSelectLog }) {
           const diffs = [...new Set(s.encounters.map((e) => e.difficulty).filter(Boolean))]
           const killed = new Set(s.encounters.filter((e) => e.kill).map((e) => e.boss))
           const wipes = s.encounters.filter((e) => !e.kill).length
+          const resets = s.encounters.filter((e) => e.reset).length
           const first = s.encounters[0]
           const last = s.encounters[s.encounters.length - 1]
           return {
@@ -27,6 +28,7 @@ export default function UploadPicker({ fights, logIds, onSelectLog }) {
             killed: killed.size,
             bosses: [...killed],
             wipes,
+            resets,
             players: s.playerCount,
           }
         })
@@ -64,7 +66,8 @@ export default function UploadPicker({ fights, logIds, onSelectLog }) {
                 <span className="upload-meta">
                   {l.from && `${l.from}–${l.to} · `}
                   {l.killed} {l.killed === 1 ? 'boss' : 'bosses'} killed
-                  {l.wipes > 0 && ` · ${l.wipes} ${l.wipes === 1 ? 'wipe' : 'wipes'}`} · {l.players} players
+                  {l.wipes > 0 && ` · ${l.wipes} ${l.wipes === 1 ? 'wipe' : 'wipes'}`}
+                  {l.resets > 0 && ` (${l.resets} ${l.resets === 1 ? 'reset' : 'resets'})`} · {l.players} players
                 </span>
                 {l.bosses.length > 0 && <span className="upload-bosses">{l.bosses.join(' · ')}</span>}
                 <span className="upload-open" aria-hidden="true">
