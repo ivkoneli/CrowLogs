@@ -9,9 +9,11 @@
 //   supabase secrets set RESEND_API_KEY="re_…" NOTIFY_TO="you@example.com"
 //   # optional: NOTIFY_FROM (defaults to Resend's shared onboarding sender, which can
 //   #   only email the address on your Resend account — fine for alerting yourself).
+//   # optional: DISCORD_ERROR_WEBHOOK — a Discord webhook URL; each failure is posted there too.
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || ''
 const NOTIFY_TO = Deno.env.get('NOTIFY_TO') || ''
 const NOTIFY_FROM = Deno.env.get('NOTIFY_FROM') || 'CrowLogs <onboarding@resend.dev>'
+const DISCORD_ERROR_WEBHOOK = Deno.env.get('DISCORD_ERROR_WEBHOOK') || ''
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -42,8 +44,9 @@ Deno.serve(async (req) => {
     new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
   try {
     if (rateLimited(clientIp(req))) return json({ error: 'Rate limited.' }, 429)
-    if (!RESEND_API_KEY || !NOTIFY_TO) {
-      return json({ error: 'notify-failure not configured (set RESEND_API_KEY + NOTIFY_TO)' }, 500)
+    const email = !!(RESEND_API_KEY && NOTIFY_TO)
+    if (!email && !DISCORD_ERROR_WEBHOOK) {
+      return json({ error: 'notify-failure not configured (set RESEND_API_KEY + NOTIFY_TO, or DISCORD_ERROR_WEBHOOK)' }, 500)
     }
     const b = await req.json().catch(() => ({}))
     const context = clip(b.context, 80) || 'unknown'
@@ -58,6 +61,19 @@ Deno.serve(async (req) => {
     ]
       .filter(Boolean)
       .join('\n')
+
+    if (DISCORD_ERROR_WEBHOOK) {
+      await fetch(DISCORD_ERROR_WEBHOOK, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: 'CrowLogs',
+          allowed_mentions: { parse: [] },
+          embeds: [{ title: `🚨 ${context}`.slice(0, 250), description: ('```\n' + text + '\n```').slice(0, 4000), color: 0xe2566b }],
+        }),
+      }).catch(() => {})
+    }
+    if (!email) return json({ ok: true })
 
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',

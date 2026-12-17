@@ -129,7 +129,7 @@ function logLabel(rows) {
   return [r.raid, r.day].filter(Boolean).join(' · ') || null
 }
 
-export async function addFights(records) {
+export async function addFights(records, { announce = null } = {}) {
   // Dedupe by id (last wins) before persisting. Two encounter segments from one log can
   // resolve to the same id (raid::boss::difficulty::player::start); Supabase rejects a
   // batch that lists the same conflict key twice ("ON CONFLICT DO UPDATE command cannot
@@ -142,7 +142,7 @@ export async function addFights(records) {
     // read-only). The function validates, recomputes dps/hps, caps, and rate-limits.
     const logid = clean.find((r) => r.logid)?.logid || null
     const { data, error } = await supabase.functions.invoke('submit-log', {
-      body: { fights: clean, logid, label: logLabel(clean) },
+      body: { fights: clean, logid, label: logLabel(clean), announce },
     })
     if (error) {
       const detail = await error.context?.text?.().catch(() => null)

@@ -14,6 +14,7 @@
 // Deploy:
 //   supabase functions deploy submit-log --no-verify-jwt
 // Secrets: TAURI_API_KEY, TAURI_API_SECRET (without them kills keep the log's numbers).
+//   opt DISCORD_UPLOAD_WEBHOOK: a Discord webhook URL; each newly uploaded log is posted there.
 // (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected automatically.)
 
 import { tauriClient, applyTauriKills } from '../_shared/tauri-kills.js'
@@ -22,6 +23,8 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const REST = `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1`
 const dbHeaders = { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` }
+const DISCORD_UPLOAD_WEBHOOK = Deno.env.get('DISCORD_UPLOAD_WEBHOOK') || ''
+const SITE_URL = 'https://ivkoneli.github.io/CrowLogs/'
 const tauri = tauriClient(Deno.env.get('TAURI_API_KEY') || '', Deno.env.get('TAURI_API_SECRET') || '')
 
 const CORS = {
@@ -217,6 +220,41 @@ async function hashIp(ip: string) {
   return [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+// Posts one newly uploaded log to the Discord feed: who uploaded it, the raid, and each
+// boss with its best result. Best effort, never fails the import.
+async function announceLog(logid: string, rows: Record<string, unknown>[], uploader: string | null) {
+  if (!DISCORD_UPLOAD_WEBHOOK) return
+  const first = rows.reduce((a, b) => ((b.started as number) < (a.started as number) ? b : a))
+  const bosses = new Map<string, { kill: boolean; pulls: Set<unknown> }>()
+  for (const r of rows) {
+    const key = `${str(r.boss) || '?'}${r.difficulty ? ` (${str(r.difficulty)})` : ''}`
+    const b = bosses.get(key) || { kill: false, pulls: new Set() }
+    b.kill ||= r.kill === true
+    b.pulls.add(r.started)
+    bosses.set(key, b)
+  }
+  const players = new Set(rows.filter((r) => !r.pet).map((r) => str(r.player))).size
+  const lines = [...bosses.entries()].map(
+    ([name, b]) => `${b.kill ? '✅' : '❌'} ${name}${b.pulls.size > 1 ? ` · ${b.pulls.size} pulls` : ''}`,
+  )
+  const embed = {
+    title: `📥 ${[first.raid, first.day].filter(Boolean).join(' · ') || 'New log'}`.slice(0, 250),
+    url: `${SITE_URL}#/log/${encodeURIComponent(logid)}`,
+    color: 0xd97757,
+    fields: [
+      { name: 'Uploader', value: uploader ? `**${uploader}**` : '_nepoznat (bez addon fajla)_', inline: true },
+      { name: 'Igrači', value: String(players), inline: true },
+      { name: 'Bossovi', value: lines.join('\n').slice(0, 1000) || '—' },
+    ],
+    timestamp: new Date().toISOString(),
+  }
+  await fetch(DISCORD_UPLOAD_WEBHOOK, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'CrowLogs', embeds: [embed], allowed_mentions: { parse: [] } }),
+  }).catch(() => {})
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   const json = (body: unknown, status = 200) =>
@@ -228,7 +266,7 @@ Deno.serve(async (req) => {
   const raw = await req.text()
   if (raw.length > MAX_BODY_BYTES) return json({ error: 'Payload too large.' }, 413)
 
-  let body: { fights?: unknown; logid?: unknown; label?: unknown }
+  let body: { fights?: unknown; logid?: unknown; label?: unknown; announce?: { uploader?: unknown; newLogIds?: unknown } | null }
   try {
     body = JSON.parse(raw)
   } catch {
@@ -276,6 +314,12 @@ Deno.serve(async (req) => {
       const first = rows.reduce((a, b) => ((b.started as number) < (a.started as number) ? b : a))
       const label = [first.raid, first.day].filter(Boolean).join(' · ') || str(body.label)
       await upsertLog(id, label, rows.length, ipHash)
+    }
+    // Discord feed: only logs this import created (a re-upload or the armory re-save says nothing).
+    const newLogIds = Array.isArray(body.announce?.newLogIds) ? body.announce!.newLogIds.map(str) : []
+    for (const id of newLogIds.slice(0, 10)) {
+      const rows = id ? byLog.get(id) : null
+      if (rows?.length) await announceLog(id!, rows, str(body.announce?.uploader))
     }
     // Put the new kills on the rankings. Elerethe Renferal can ONLY get there this way
     // (the Tauri feed skips it); scrape-raids.mjs re-runs this as a safety net.

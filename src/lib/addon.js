@@ -76,6 +76,20 @@ function legendariesOf(gear) {
 }
 
 // Turn a Lua loadout into the frozen character fields a fight row carries.
+// The player who ran the addon and recorded these pulls: every pull stores its recorder's
+// GUID (myGUID). Returns { guid, name } with the name taken from the log's own rows, or null.
+export function addonRecorder(fights, addon) {
+  const counts = new Map()
+  for (const p of addon?.pulls || []) {
+    if (p?.myGUID) counts.set(p.myGUID, (counts.get(p.myGUID) || 0) + 1)
+  }
+  if (!counts.size) return null
+  const guid = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0]
+  const row = (fights || []).find((f) => f.guid === guid && !f.pet)
+  const name = row?.player || addon?.addonUsers?.[guid]
+  return { guid, name: typeof name === 'string' ? name : null }
+}
+
 export function loadoutSnapshot(loadout) {
   if (!loadout) return null
   const klass = CLASS_TOKEN[loadout.class] || null

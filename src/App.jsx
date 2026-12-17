@@ -118,7 +118,7 @@ export default function App() {
   // drives the import progress bar.
   const onImported = useCallback(
     async (records, logId, opts = {}) => {
-      const { covered = null, onProgress = () => {} } = opts
+      const { covered = null, uploader = null, onProgress = () => {} } = opts
       // Keep already-imported encounters under their ORIGINAL log instead of moving them to
       // this file's logid — so re-uploading a combat log that still holds last week's raid
       // (the .txt wasn't reset) only adds the new night, never re-creates the old one.
@@ -175,7 +175,8 @@ export default function App() {
       const startedAt = Date.now()
       try {
       onProgress(0.15, 'Saving encounters…')
-      await addFights(recs)
+      // `announce` posts the upload to the Discord log feed; the armory re-save below doesn't.
+      await addFights(recs, { announce: { uploader, newLogIds } })
       await reload()
 
       // Best-effort armory enrichment: FREEZE each scraped player's current ilvl/talents/

@@ -275,17 +275,20 @@ export default function ImportPanel({ onImported, shared }) {
       const logid = logFile.logid
       let fights = logFile.fights.map((f) => ({ ...f, logid }))
       let covered = null
+      let uploader = null
       if (addonFile) {
         // Freeze spec/talents/ilvl/trinkets from the snapshot (source of truth). `covered`
         // is the set of players the snapshot resolved; App decides who still needs an
         // armory scrape (uncovered players, and covered players with no bio yet).
-        const { freezeFromAddon } = await import('../lib/addon.js')
+        const { freezeFromAddon, addonRecorder } = await import('../lib/addon.js')
+        uploader = addonRecorder(fights, addonFile.addon)?.name || null
         const res = freezeFromAddon(fights, addonFile.addon)
         fights = res.fights
         covered = [...res.covered]
       }
       const result = await onImported(fights, logid, {
         covered,
+        uploader,
         onProgress: (pct, label) => setProgress({ pct, label }),
       })
       // onImported navigates to the log view on success and this component unmounts (so the
