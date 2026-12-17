@@ -14,6 +14,7 @@
 //   #/guides[/<boss>]         raid guides (Emerald Nightmare), opened on that boss
 //   #/raids[/<difficulty>[/<week>]]   the guild's raids merged per lockout week (latest week)
 //   #/wrapped[/<week>]        Crows Wrapped: the Mythic progression weeks
+//   #/wrapped/story[/<card>]  Crows Wrapped, the story (card number, from 1)
 //   #/api                     public API docs
 
 const seg = encodeURIComponent
@@ -37,6 +38,7 @@ export function selectionToHash(sel) {
     case 'raids':
       return sel.difficulty ? `#/raids/${seg(sel.difficulty)}${sel.week ? `/${sel.week}` : ''}` : '#/raids'
     case 'wrapped':
+      if (sel.story) return `#/wrapped/story/${sel.story}`
       return sel.week ? `#/wrapped/${sel.week}` : '#/wrapped'
     case 'api':
       return '#/api'
@@ -105,6 +107,7 @@ export function selectionFromHash(hash) {
   if (view === 'import') return { view: 'import' }
   if (view === 'guides') return { view: 'guides', boss: a || null }
   if (view === 'raids') return { view: 'raids', difficulty: a || null, week: parseInt(b, 10) || null }
+  if (view === 'wrapped' && a === 'story') return { view: 'wrapped', week: null, story: parseInt(b, 10) || 1 }
   if (view === 'wrapped') return { view: 'wrapped', week: parseInt(a, 10) || null }
   if (view === 'api') return { view: 'api' }
   return { view: 'home' }

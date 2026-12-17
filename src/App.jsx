@@ -400,6 +400,7 @@ export default function App() {
               mode={selection.view}
               fights={fights}
               week={selection.week}
+              story={selection.story}
               difficulty={selection.difficulty}
               onNavigate={navigate}
               onSelectPlayer={onSelectPlayer}
