@@ -11,6 +11,10 @@ const dayDiff = (a, b) =>
 // A real death on the pull: revives and cheated deaths are logged next to them.
 const deathsIn = (row) => (Array.isArray(row.deaths) ? row.deaths.filter((d) => !d.res && !d.cheat).length : 0)
 
+// Wipes before the first kill that the uploaded logs miss (nights nobody logged): the raid's own
+// count, so the nemesis is the boss that really cost us the most.
+const KNOWN_WIPES_BEFORE_KILL = { 'Dragons of Nightmare': 67 }
+
 function bump(map, key, add) {
   const cur = map.get(key)
   if (cur) Object.keys(add).forEach((k) => (cur[k] = (cur[k] || 0) + add[k]))
@@ -82,7 +86,9 @@ export function wrappedStory(weeks, bossOrder = []) {
   const wipes = pulls.filter((p) => !p.kill).length
   const kills = pulls.length - wipes
   const order = (b) => (bossOrder.indexOf(b.boss) + 1 || 99) * 1e13 + (b.firstKill?.getTime() || 9e12)
-  const bossList = [...bosses.values()].map((b) => ({ ...b, nights: b.nights.size })).sort((a, z) => order(a) - order(z))
+  const bossList = [...bosses.values()]
+    .map((b) => ({ ...b, nights: b.nights.size, wipesBeforeKill: Math.max(b.wipesBeforeKill, KNOWN_WIPES_BEFORE_KILL[b.boss] || 0) }))
+    .sort((a, z) => order(a) - order(z))
   const people = [...players.entries()].map(([player, v]) => ({ player, ...v, name: player.split('-')[0] }))
   const top = (key, n = 3, min = 1) => people.filter((p) => (p[key] || 0) >= min).sort((a, b) => b[key] - a[key]).slice(0, n)
   const regulars = people.filter((p) => p.pulls >= pulls.length * 0.3)
