@@ -81,9 +81,14 @@ function Intro({ s }) {
         {s.first.getUTCFullYear()} · {WRAPPED.raid}
       </p>
       <h1 className="ws-title">
-        {'Crows Wrapped'.split('').map((c, i) => (
-          <span key={i} style={{ '--d': `${0.7 + i * 0.05}s` }}>
-            {c === ' ' ? '\u00a0' : c}
+        {/* letter by letter, but each word kept whole so a narrow phone never breaks one */}
+        {['Crows', 'Wrapped'].map((word, w) => (
+          <span key={word} className="ws-word">
+            {word.split('').map((c, i) => (
+              <span key={i} style={{ '--d': `${0.7 + (w * 6 + i) * 0.05}s` }}>
+                {c}
+              </span>
+            ))}
           </span>
         ))}
       </h1>

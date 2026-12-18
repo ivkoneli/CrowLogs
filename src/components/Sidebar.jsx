@@ -6,7 +6,8 @@ import { searchRaidPlayers } from '../lib/raidBests.js'
 import { classColor } from '../lib/classes.js'
 import { selectionToHash, inAppClick } from '../lib/router.js'
 import logo from '../CrowsLogo.jpg'
-import { Lights, SantaHat, FestiveSwitch, SnowDrift } from './Festive.jsx'
+import santaLogo from '../CrowsLogoSanta.jpg' // the same logo with the hat painted on: no overlay to misplace
+import { Lights, FestiveSwitch, SnowDrift } from './Festive.jsx'
 import { useFestive } from '../lib/festive.js'
 
 // "New" pill on the Our Raids section until this date, then it goes away by itself.
@@ -120,8 +121,7 @@ export default function Sidebar({ fights, selection, onSelectBoss, onSelectPlaye
       </button>
       <div className="brand" onClick={() => onHome()} role="button" tabIndex={0} title="Home: best Mythic+ runs">
         <span className="brand-logo-wrap">
-          <img className="brand-logo" src={logo} alt="Crows' Nest" />
-          <SantaHat />
+          <img className="brand-logo" src={festive ? santaLogo : logo} alt="Crows' Nest" />
         </span>
         <span className="brand-name">CrowLogs</span>
       </div>
