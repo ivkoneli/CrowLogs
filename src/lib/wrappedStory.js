@@ -13,7 +13,7 @@ const deathsIn = (row) => (Array.isArray(row.deaths) ? row.deaths.filter((d) => 
 
 // Wipes before the first kill that the uploaded logs miss (nights nobody logged): the raid's own
 // count, so the nemesis is the boss that really cost us the most.
-const KNOWN_WIPES_BEFORE_KILL = { 'Dragons of Nightmare': 22 }
+const KNOWN_WIPES_BEFORE_KILL = { 'Dragons of Nightmare': 68 }
 
 function bump(map, key, add) {
   const cur = map.get(key)
