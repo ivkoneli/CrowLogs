@@ -55,8 +55,12 @@ const ARMORY_BUDGET = 300 // sheet reads per run; the rest of the new bests get 
 // a parse: it once credited a Fury warrior ~7× and a Mistweaver ~97× what they did.
 const OUTLIER = 4
 const OUTLIER_MIN_DPS = 1e6
-// Boss whose Tauri numbers aren't taken at all (see the kill loop).
+// Boss whose Tauri numbers stay off raid_bests (see the kill loop): they go to
+// raid_bests_untrusted instead, which only the boss board shows (unless "Trusted logs only").
 const LOG_ONLY_BOSS = 'Elerethe Renferal'
+// RAIDS_UNTRUSTED_BACKFILL=1: re-read every stored LOG_ONLY_BOSS kill (raid_kills) into
+// raid_bests_untrusted, then stop. Safe to re-run: a row only replaces a lower value.
+const UNTRUSTED_BACKFILL = !!process.env.RAIDS_UNTRUSTED_BACKFILL
 
 const HEALERS = new Set([105, 270, 65, 256, 257, 264])
 const ALLIANCE_RACES = new Set([1, 3, 4, 7, 11, 22, 25, 29, 30])
@@ -152,6 +156,86 @@ function rowsOfKill(log, where) {
   return rows
 }
 
+// Realm per name: known players keep theirs; new ones start on the realm's default.
+async function realmLookup(realm, names) {
+  const known = new Map()
+  for (let i = 0; i < names.length; i += 100) {
+    const q = `raid_players?select=name,slug,verified&api_realm=eq.${encodeURIComponent(realm.api)}&name=in.${encodeURIComponent(inList(names.slice(i, i + 100)))}`
+    for (const p of await db(q)) known.set(p.name, p)
+  }
+  const realmOf = (name) => known.get(name) || { name, slug: realm.slug, verified: realm.verified }
+  const keyOf = (r) => `${r.name}-${realmOf(r.name).slug}`.toLowerCase()
+  return { known, realmOf, keyOf }
+}
+
+// LOG_ONLY_BOSS kills' Tauri rows → raid_bests_untrusted: each player's best per
+// boss/difficulty/metric/spec. No armory reads (the board shows no legendaries for them).
+async function saveUntrusted(realm, cands) {
+  if (!cands.length) return 0
+  const { realmOf, keyOf } = await realmLookup(realm, [...new Set(cands.map((r) => r.name))])
+  const rowKey = (r) => [keyOf(r), r.raid, r.boss, r.difficulty, r.metric, r.spec].join('|')
+  const best = new Map()
+  for (const r of cands) if (!best.has(rowKey(r)) || best.get(rowKey(r)).value < r.value) best.set(rowKey(r), r)
+  const stored = new Map()
+  const keys = [...new Set([...best.values()].map(keyOf))]
+  for (let i = 0; i < keys.length; i += 100) {
+    const q = `raid_bests_untrusted?select=player_key,raid,boss,difficulty,metric,spec,value&player_key=in.${encodeURIComponent(inList(keys.slice(i, i + 100)))}`
+    for (const s of await dbAll(q, BEST_ORDER)) stored.set([s.player_key, s.raid, s.boss, s.difficulty, s.metric, s.spec].join('|'), s.value)
+  }
+  const out = [...best.entries()]
+    .filter(([k, r]) => !(stored.get(k) >= r.value))
+    .map(([, r]) => ({
+      player_key: keyOf(r),
+      player: `${r.name}-${realmOf(r.name).slug}`,
+      raid: r.raid,
+      boss: r.boss,
+      difficulty: r.difficulty,
+      metric: r.metric,
+      spec: r.spec,
+      class: r.class,
+      race: r.race,
+      gender: r.gender,
+      faction: r.faction,
+      guild: r.guild,
+      value: r.value,
+      amount: r.amount,
+      duration: r.duration,
+      day: r.day,
+      ilvl: r.ilvl,
+      talents: r.talents,
+      trinkets: r.trinkets,
+      api_realm: realm.api,
+      log_id: r.log_id,
+      updated_at: new Date().toISOString(),
+    }))
+  for (let i = 0; i < out.length; i += 500) await upsert('raid_bests_untrusted', out.slice(i, i + 500), BEST_ORDER)
+  return out.length
+}
+
+async function backfillUntrusted(client) {
+  const kills = await dbAll(`raid_kills?select=api_realm,log_id&boss=eq.${encodeURIComponent(LOG_ONLY_BOSS)}`, 'api_realm,log_id')
+  console.log(`${LOG_ONLY_BOSS}: ${kills.length} stored kill(s) to re-read`)
+  for (const realm of API_REALMS) {
+    const ids = kills.filter((k) => k.api_realm === realm.api).map((k) => k.log_id)
+    let cands = []
+    let saved = 0
+    for (let i = 0; i < ids.length; i++) {
+      const log = await client.call('raid-log', { r: realm.api, id: ids[i] })
+      const encName = (log.encounter_data?.encounter_name || '').trim()
+      const hit = matchBoss(encName)
+      const difficulty = DIFFICULTY_MAP[log.difficulty]
+      if (hit?.boss !== LOG_ONLY_BOSS || !difficulty) continue
+      cands.push(...rowsOfKill(log, { raid: hit.raid, boss: hit.boss, difficulty, api_realm: realm.api }))
+      // Save in chunks so a long run that dies keeps what it read.
+      if ((i + 1) % 100 === 0 || i === ids.length - 1) {
+        saved += await saveUntrusted(realm, cands)
+        cands = []
+        console.log(`  ${realm.api}: ${i + 1}/${ids.length} kills read, ${saved} row(s) written`)
+      }
+    }
+  }
+}
+
 // ── ARMORY CHECK ────────────────────────────────────────────────────────────
 // Read the sheet; resolve the realm when it isn't settled yet (Evermoon first, then [HU] Tauri).
 // Same-named characters exist on both realms, so the realm is only taken when the sheet's
@@ -238,6 +322,7 @@ async function retryUnmatchedKills(client) {
 async function main() {
   const client = tauriClient(TAURI_API_KEY, TAURI_API_SECRET)
   if (!client.enabled) throw new Error('Missing TAURI_API_KEY / TAURI_API_SECRET')
+  if (UNTRUSTED_BACKFILL) return backfillUntrusted(client)
   const cookie = getAuthCookie()
   // Before the seeding below, so a kill fixed here reaches the rankings this run. Its own
   // failure (Tauri or DB hiccup) mustn't stop the scrape.
@@ -291,6 +376,7 @@ async function main() {
 
     // Each kill's members → candidate rows.
     const cands = []
+    const untrusted = []
     const killRows = []
     for (const k of raidKills) {
       const log = await client.call('raid-log', { r: realm.api, id: k.log_id })
@@ -314,19 +400,17 @@ async function main() {
         members: log.member_count || log.members?.length || null,
       })
       // Elerethe: Tauri over-credits Shimmering Feather users by more than any outlier check
-      // catches, so its board comes from uploaded logs only (the kill still counts).
+      // catches, so its rankings come from uploaded logs only (the kill still counts); Tauri's
+      // numbers go to raid_bests_untrusted, shown on the boss board unless "Trusted logs only".
       if (where.boss !== LOG_ONLY_BOSS) cands.push(...rowsOfKill(log, where))
+      else untrusted.push(...rowsOfKill(log, where))
+    }
+    if (!DRY) {
+      const n = await saveUntrusted(realm, untrusted)
+      if (untrusted.length) console.log(`  ${LOG_ONLY_BOSS}: ${untrusted.length} member result(s) → ${n} untrusted best(s)`)
     }
 
-    // Realm per name: known players keep theirs; new ones start on the realm's default.
-    const names = [...new Set(cands.map((r) => r.name))]
-    const known = new Map()
-    for (let i = 0; i < names.length; i += 100) {
-      const q = `raid_players?select=name,slug,verified&api_realm=eq.${encodeURIComponent(realm.api)}&name=in.${encodeURIComponent(inList(names.slice(i, i + 100)))}`
-      for (const p of await db(q)) known.set(p.name, p)
-    }
-    const realmOf = (name) => known.get(name) || { name, slug: realm.slug, verified: realm.verified }
-    const keyOf = (r) => `${r.name}-${realmOf(r.name).slug}`.toLowerCase()
+    const { known, realmOf, keyOf } = await realmLookup(realm, [...new Set(cands.map((r) => r.name))])
 
     // Keep the best candidate per row key, then drop the ones the stored best already beats.
     const rowKey = (r) => [keyOf(r), r.raid, r.boss, r.difficulty, r.metric, r.spec].join('|')

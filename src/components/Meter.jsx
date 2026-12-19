@@ -157,6 +157,14 @@ export function MeterRow({
               inspect
             </span>
           )}
+          {source === 'untrusted' && (
+            <span
+              className="src-tag untrusted"
+              title="Tauri's own record of this kill, not an uploaded log. On this boss Tauri over-credits Shimmering Feather users, so it doesn't count for ranks."
+            >
+              tauri
+            </span>
+          )}
           {source === 'armory' && (
             <span
               className="src-tag armory"

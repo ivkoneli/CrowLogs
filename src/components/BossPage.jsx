@@ -13,6 +13,9 @@ const EMPTY = { difficulty: 'Mythic', class: null, spec: null, role: null, facti
 const REALMS = ['evermoon', 'tauri', 'wod']
 // Overall board: players per page (fetched a page at a time). By spec still loads the top 500.
 const PAGE_SIZE = 25
+// Bosses whose rankings come from uploaded logs only (Tauri over-credits Shimmering Feather
+// users on Elerethe). Their board shows Tauri's numbers too unless "Trusted logs only" is on.
+const LOG_ONLY_BOSSES = new Set(['Elerethe Renferal'])
 
 // Map a ranking record to the shared MeterRow for the active metric. Clicking the
 // name opens the player's profile; clicking anywhere else on the row opens the log
@@ -43,6 +46,7 @@ function rowProps(r, rank, maxValue, metric, onSelectPlayer, onSelectLog) {
     total: metric === 'hps' ? r.healing : r.damage,
     duration: r.duration,
     when: r.day,
+    source: r.untrusted ? 'untrusted' : null,
     onClick: () => onSelectPlayer(r.player),
     onRowClick: r.logid ? () => onSelectLog(r.logid, { started: r.started }) : undefined,
   }
@@ -53,26 +57,29 @@ export default function BossPage({ fights, killCounts, raid, boss, onSelectPlaye
   const [bySpec, setBySpec] = useState(false)
   const [metric, setMetric] = useState('dps')
   const [page, setPage] = useState(1)
+  const [trustedOnly, setTrustedOnly] = useState(false)
+  const logOnly = LOG_ONLY_BOSSES.has(boss)
+  const trusted = !logOnly || trustedOnly
   const difficulty = filter.difficulty
   const rate = (r) => (metric === 'hps' ? r.hps : r.dps)
 
   // Server-wide board (every Tauri kill + uploaded logs), filtered on the server. Without
   // Supabase (local-only mode) the uploaded fights are ranked in the browser as before.
   const [board, setBoard] = useState({ key: null, rows: [], total: 0, error: '' })
-  const boardKey = JSON.stringify([raid, boss, metric, filter, bySpec, page])
+  const boardKey = JSON.stringify([raid, boss, metric, filter, bySpec, page, trusted])
   // Any other change starts over on page 1.
-  useEffect(() => setPage(1), [raid, boss, metric, filter, bySpec])
+  useEffect(() => setPage(1), [raid, boss, metric, filter, bySpec, trusted])
   useEffect(() => {
     if (!isShared) return
     let cancelled = false
     const paged = { limit: bySpec ? 500 : PAGE_SIZE, offset: bySpec ? 0 : (page - 1) * PAGE_SIZE }
-    getRaidBoard({ raid, boss, difficulty: filter.difficulty, metric, filter, ...paged })
+    getRaidBoard({ raid, boss, difficulty: filter.difficulty, metric, filter, trusted, ...paged })
       .then((b) => !cancelled && setBoard({ key: boardKey, ...b, error: '' }))
       .catch((e) => !cancelled && setBoard({ key: boardKey, rows: [], total: 0, error: e.message }))
     return () => {
       cancelled = true
     }
-  }, [raid, boss, metric, filter, bySpec, page, boardKey])
+  }, [raid, boss, metric, filter, bySpec, page, trusted, boardKey])
   const loading = isShared && board.key !== boardKey
 
   // A board row from an uploaded log is matched to that fight: its id (hovering shows the
@@ -160,6 +167,25 @@ export default function BossPage({ fights, killCounts, raid, boss, onSelectPlaye
               By spec
             </button>
           </div>
+          {logOnly && isShared && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={trustedOnly}
+              className={`trusted-toggle ${trustedOnly ? 'on' : ''}`}
+              onClick={() => setTrustedOnly((v) => !v)}
+              title="Tauri over-credits Shimmering Feather users on this boss. On, the board only shows numbers from uploaded logs (what profiles and ranks always use)."
+            >
+              <svg className="trusted-shield" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3Z" />
+                <path className="tick" d="m8.5 12 2.5 2.5 4.5-5" />
+              </svg>
+              <span>Trusted logs only</span>
+              <span className="trusted-track">
+                <span className="trusted-knob" />
+              </span>
+            </button>
+          )}
         </div>
       </div>
 

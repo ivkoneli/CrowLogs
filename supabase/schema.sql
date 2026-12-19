@@ -1123,16 +1123,55 @@ returns int language sql security definer set search_path = public as $$
 $$;
 revoke execute on function seed_raid_bests_from_fights(timestamptz) from public, anon, authenticated;
 
+-- Tauri's numbers for bosses whose board is log-only (Elerethe Renferal: Tauri over-credits
+-- Shimmering Feather users 2–3×). Kept apart from raid_bests so profiles and ranks stay
+-- log-only; the boss board mixes them in unless "Trusted logs only" is ticked (raid_board's
+-- p_trusted). Same key and shape as raid_bests, best per player/boss/difficulty/metric/spec.
+-- Filled by scrape-raids.mjs (and its RAIDS_UNTRUSTED_BACKFILL=1 mode from raid_kills).
+create table if not exists raid_bests_untrusted (
+  player_key text not null,
+  player text not null,
+  raid text not null,
+  boss text not null,
+  difficulty text not null,
+  metric text not null check (metric in ('dps', 'hps')),
+  spec text not null default '',
+  class text,
+  race text,
+  gender smallint,
+  faction text,
+  guild text,
+  value double precision not null,
+  amount bigint not null,
+  duration int not null,
+  day text,
+  ilvl smallint,
+  talents jsonb,
+  trinkets jsonb,
+  api_realm text,
+  log_id bigint,
+  updated_at timestamptz not null default now(),
+  primary key (player_key, raid, boss, difficulty, metric, spec)
+);
+create index if not exists raid_bests_untrusted_board_idx on raid_bests_untrusted (raid, boss, metric, difficulty, value desc)
+  include (player_key, spec, class, faction, log_id);
+alter table raid_bests_untrusted enable row level security;
+drop policy if exists "public read raid bests untrusted" on raid_bests_untrusted;
+create policy "public read raid bests untrusted" on raid_bests_untrusted for select using (true);
+
 -- Boss board: each player's best for the boss (best across difficulties when p_difficulty is
 -- null, and across specs unless p_specs narrows it), top p_limit, plus the matched total.
 -- A row whose kill is an uploaded log gets that log's id/start (row click opens it) and its
 -- frozen legendaries; a kill an admin discredited in its log is left off.
 -- (p_offset added 2026-10-26 for the boss page pager; the old 9-arg version is dropped.)
 drop function if exists raid_board(text, text, text, text, text[], text, text, text, int);
+-- (p_trusted added 2026-12-19: false mixes in raid_bests_untrusted; the default keeps the old board.)
+drop function if exists raid_board(text, text, text, text, text[], text, text, text, int, int);
 create or replace function raid_board(
   p_raid text, p_boss text, p_difficulty text, p_metric text,
   p_specs text[] default null, p_class text default null, p_faction text default null,
-  p_realm text default null, p_limit int default 500, p_offset int default 0
+  p_realm text default null, p_limit int default 500, p_offset int default 0,
+  p_trusted boolean default true
 )
 returns table (
   player text, class text, spec text, race text, gender smallint, faction text, guild text,
@@ -1141,12 +1180,10 @@ returns table (
   logid text, started bigint, total int
 )
 language sql stable set search_path = public as $$
-  -- Ranked on a few narrow columns (index-only via raid_bests_board_cover_idx); the wide rows
-  -- (talents/trinkets/…) are read for the returned page only. Reading every candidate's full
-  -- row was ~4,600 scattered heap pages per board and ran into anon's timeout on a cold
-  -- cache (2026-11-16).
+  -- Ranked on a few narrow columns (index-only via the cover indexes); the wide rows
+  -- (talents/trinkets/…) are read for the returned page only (2026-11-16).
   with cand as (
-    select rb.player_key, rb.difficulty, rb.spec, rb.value
+    select rb.player_key, rb.difficulty, rb.spec, rb.value, false as untrusted
     from raid_bests rb
     where rb.raid = p_raid and rb.boss = p_boss and rb.metric = p_metric
       and (p_difficulty is null or rb.difficulty = p_difficulty)
@@ -1157,32 +1194,59 @@ language sql stable set search_path = public as $$
       and not exists (
         select 1 from fights x
         where x.discredited and x.tauri_log = rb.log_id and lower(x.player) = rb.player_key)
+    union all
+    select u.player_key, u.difficulty, u.spec, u.value, true
+    from raid_bests_untrusted u
+    where not coalesce(p_trusted, true)
+      and u.raid = p_raid and u.boss = p_boss and u.metric = p_metric
+      and (p_difficulty is null or u.difficulty = p_difficulty)
+      and (p_specs is null or u.spec = any (p_specs))
+      and (p_class is null or u.class = p_class)
+      and (p_faction is null or u.faction = p_faction)
+      and (p_realm is null or split_part(u.player_key, '-', 2) = lower(p_realm))
+      and not exists (
+        select 1 from fights x
+        where x.discredited and x.tauri_log = u.log_id and lower(x.player) = u.player_key)
   ), best as (
-    select distinct on (player_key) * from cand order by player_key, value desc
+    -- A tie keeps the trusted row.
+    select distinct on (player_key) * from cand order by player_key, value desc, untrusted
   ), page as (
     select b.*, (count(*) over ())::int as total
     from best b
     order by b.value desc, b.player_key
     limit least(greatest(p_limit, 1), 1000)
     offset greatest(coalesce(p_offset, 0), 0)
+  ), wide as (
+    select p.value as v, p.player_key as k, rb.player, rb.class, rb.spec, rb.race, rb.gender, rb.faction, rb.guild,
+           rb.value, rb.amount, rb.duration, rb.day, rb.difficulty, rb.ilvl, rb.talents, rb.trinkets,
+           case when jsonb_array_length(coalesce(f.legendaries, '[]'::jsonb)) > 0 then f.legendaries else rb.legendaries end as legendaries,
+           case when jsonb_array_length(coalesce(f.legendaries, '[]'::jsonb)) > 0 then 'log' else rb.legendary_status end as legendary_status,
+           rb.source, coalesce(rb.logid, f.logid) as logid, coalesce(rb.started, f.started) as started, p.total
+    from page p
+    join raid_bests rb on rb.player_key = p.player_key and rb.raid = p_raid and rb.boss = p_boss
+                      and rb.difficulty = p.difficulty and rb.metric = p_metric and rb.spec = p.spec
+    left join lateral (
+      select x.logid, x.started, x.legendaries from fights x
+      where rb.log_id is not null and x.tauri_log = rb.log_id and lower(x.player) = rb.player_key
+      limit 1
+    ) f on true
+    where not p.untrusted
+    union all
+    -- Untrusted rows: Tauri's record only (no legendaries, no uploaded log to open).
+    select p.value, p.player_key, u.player, u.class, u.spec, u.race, u.gender, u.faction, u.guild,
+           u.value, u.amount, u.duration, u.day, u.difficulty, u.ilvl, u.talents, u.trinkets,
+           null::jsonb, 'unknown', 'untrusted', null::text, null::bigint, p.total
+    from page p
+    join raid_bests_untrusted u on u.player_key = p.player_key and u.raid = p_raid and u.boss = p_boss
+                               and u.difficulty = p.difficulty and u.metric = p_metric and u.spec = p.spec
+    where p.untrusted
   )
-  select rb.player, rb.class, rb.spec, rb.race, rb.gender, rb.faction, rb.guild, rb.value, rb.amount,
-         rb.duration, rb.day, rb.difficulty, rb.ilvl, rb.talents, rb.trinkets,
-         case when jsonb_array_length(coalesce(f.legendaries, '[]'::jsonb)) > 0 then f.legendaries else rb.legendaries end,
-         case when jsonb_array_length(coalesce(f.legendaries, '[]'::jsonb)) > 0 then 'log' else rb.legendary_status end,
-         rb.source, coalesce(rb.logid, f.logid), coalesce(rb.started, f.started),
-         p.total
-  from page p
-  join raid_bests rb on rb.player_key = p.player_key and rb.raid = p_raid and rb.boss = p_boss
-                    and rb.difficulty = p.difficulty and rb.metric = p_metric and rb.spec = p.spec
-  left join lateral (
-    select x.logid, x.started, x.legendaries from fights x
-    where rb.log_id is not null and x.tauri_log = rb.log_id and lower(x.player) = rb.player_key
-    limit 1
-  ) f on true
-  order by p.value desc, p.player_key
+  select player, class, spec, race, gender, faction, guild, value, amount, duration, day, difficulty,
+         ilvl, talents, trinkets, legendaries, legendary_status, source, logid, started, total
+  from wide
+  order by v desc, k
 $$;
-grant execute on function raid_board(text, text, text, text, text[], text, text, text, int, int) to anon, authenticated;
+grant execute on function raid_board(text, text, text, text, text[], text, text, text, int, int, boolean) to anon, authenticated;
 
 -- A player's bests on every boss, with their rank among all players (rank_all: everyone's
 -- best across specs) and within that spec (rank_spec), for the profile's Rankings tab.

@@ -728,6 +728,10 @@ code {
   color: #d9a441;
   border-color: rgba(217, 164, 65, 0.45);
 }
+.src-tag.untrusted {
+  color: #e2566b;
+  border-color: rgba(226, 86, 107, 0.45);
+}
 
 .rank-pill {
   font-weight: 700;
@@ -1438,6 +1442,78 @@ code {
 .seg.on {
   background: var(--highlight);
   color: #042430;
+}
+
+/* ---------- "Trusted logs only" switch (log-only bosses) ---------- */
+.trusted-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.55rem 0.3rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+.trusted-toggle:hover {
+  color: #ddd;
+  border-color: rgba(76, 208, 125, 0.45);
+}
+.trusted-shield {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.trusted-shield .tick {
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+  transition: stroke-dashoffset 0.25s ease 0.05s;
+}
+.trusted-track {
+  position: relative;
+  width: 30px;
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  transition: background 0.2s;
+}
+.trusted-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #9aa0aa;
+  transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.6, 1), background 0.2s;
+}
+.trusted-toggle.on {
+  color: #4cd07d;
+  border-color: rgba(76, 208, 125, 0.6);
+  background: linear-gradient(180deg, rgba(76, 208, 125, 0.14), rgba(76, 208, 125, 0.04)), var(--panel);
+  box-shadow: 0 0 12px rgba(76, 208, 125, 0.25);
+}
+.trusted-toggle.on .trusted-shield {
+  fill: rgba(76, 208, 125, 0.18);
+}
+.trusted-toggle.on .tick {
+  stroke-dashoffset: 0;
+}
+.trusted-toggle.on .trusted-track {
+  background: rgba(76, 208, 125, 0.45);
+}
+.trusted-toggle.on .trusted-knob {
+  transform: translateX(14px);
+  background: #4cd07d;
+  box-shadow: 0 0 6px #4cd07d;
 }
 
 /* ---------- spec sections ---------- */

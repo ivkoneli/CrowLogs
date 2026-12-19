@@ -36,12 +36,15 @@ function toRecord(r, metric) {
     legendaryStatus: r.legendary_status || null,
     logid: r.logid || null,
     started: r.started ?? null,
+    // Tauri's own record of a log-only boss (raid_bests_untrusted): board only, never ranked.
+    untrusted: r.source === 'untrusted',
   }
 }
 
 // The boss board: each player's best (`limit` rows from `offset`), filtered on the server. Returns
 // { rows, total } where total counts every matching player, not just the rows returned.
-export async function getRaidBoard({ raid, boss, difficulty, metric, filter = {}, limit = 500, offset = 0 }) {
+// trusted = false (log-only bosses) mixes in Tauri's numbers from raid_bests_untrusted.
+export async function getRaidBoard({ raid, boss, difficulty, metric, filter = {}, limit = 500, offset = 0, trusted = true }) {
   if (!supabase) return { rows: [], total: 0 }
   let specs = null
   if (filter.spec) specs = [filter.spec]
@@ -60,6 +63,7 @@ export async function getRaidBoard({ raid, boss, difficulty, metric, filter = {}
     p_realm: filter.realm || null,
     p_limit: limit,
     p_offset: offset,
+    p_trusted: trusted,
   })
   if (error) throw error
   const rows = (data || []).map((r) => toRecord(r, metric))
