@@ -7,6 +7,7 @@ import { MetricToggle } from './Meter.jsx'
 import TalentStrip from './TalentStrip.jsx'
 import FactionIcon from './FactionIcon.jsx'
 import { SpecRaceSlots } from './IconSlots.jsx'
+import { useLoadFailure } from '../lib/netStatus.js'
 import PlayerGear from './PlayerGear.jsx'
 import MythicPlusCard from './MythicPlusCard.jsx'
 import SpecTabs from './SpecTabs.jsx'
@@ -31,7 +32,7 @@ const rankClass = (rank) => {
 // the bars; `valueLabel` is the rate column header (DPS / Heals / Absorbs).
 // Shared mode ranks the player's server-wide bests (every Tauri kill + uploaded logs);
 // local-only mode ranks the uploaded fights in the browser.
-function RaidRankCard({ fights, bests, player, raid, difficulty, metric, spec, klass, valueLabel, onSelectBoss }) {
+function RaidRankCard({ fights, bests, player, raid, difficulty, metric, spec, klass, valueLabel, onSelectBoss, loading = false }) {
   const rows = isShared
     ? playerBestSummary(bests, raid.name, raid.bosses, difficulty, metric, spec)
     : playerSummary(fights, player, raid.name, raid.bosses, difficulty, metric, spec)
@@ -49,9 +50,13 @@ function RaidRankCard({ fights, bests, player, raid, difficulty, metric, spec, k
     <div className="player-card">
       <div className="card-head">
         <h3>{raid.name}</h3>
-        <span className="muted">
-          {ranked.length} of {raid.bosses.length} bosses
-        </span>
+        {loading && !ranked.length ? (
+          <span className="sk sk-cell sk-sm" aria-hidden="true" />
+        ) : (
+          <span className="muted">
+            {ranked.length} of {raid.bosses.length} bosses
+          </span>
+        )}
       </div>
       <div className="table-scroll peek-scroll">
       <table className="meter rank-meter">
@@ -94,6 +99,19 @@ function RaidRankCard({ fights, bests, player, raid, difficulty, metric, spec, k
                   </td>
                   <td className="num muted">{formatDuration(record.duration)}</td>
                 </>
+              ) : loading ? (
+                // Server bests still on their way: shimmer, not a premature "no kill".
+                <>
+                  <td className="num">
+                    <span className="sk sk-cell sk-sm" />
+                  </td>
+                  <td className="num">
+                    <span className="sk sk-cell sk-sm" />
+                  </td>
+                  <td className="num">
+                    <span className="sk sk-cell sk-sm" />
+                  </td>
+                </>
               ) : (
                 <>
                   <td className="num muted">—</td>
@@ -109,6 +127,19 @@ function RaidRankCard({ fights, bests, player, raid, difficulty, metric, spec, k
       </div>
     </div>
   )
+}
+
+// What an armory refresh changed, in a few words ('' = nothing).
+function armoryChanges(before, after) {
+  const out = []
+  if (before.ilvl !== after.ilvl && after.ilvl != null) out.push(before.ilvl != null ? `ilvl ${before.ilvl} → ${after.ilvl}` : `ilvl ${after.ilvl}`)
+  if (before.spec !== after.spec && after.spec) out.push(`now ${after.spec}`)
+  if ((before.guild || '') !== (after.guild || '')) out.push(after.guild ? `guild <${after.guild}>` : 'left the guild')
+  const had = new Set((before.gear || []).map((g) => `${g.id}|${g.ilvl}`))
+  const items = (after.gear || []).filter((g) => !had.has(`${g.id}|${g.ilvl}`)).length
+  if (items) out.push(`${items} ${items === 1 ? 'item' : 'items'} changed`)
+  if (JSON.stringify(before.talents || []) !== JSON.stringify(after.talents || [])) out.push('new talents')
+  return out.join(', ')
 }
 
 export default function PlayerPage({ fights, characters, player, onSelectBoss, onSelectLog, onSelectPlayer, onUpdateProfile, onSelectRankings }) {
@@ -132,16 +163,27 @@ export default function PlayerPage({ fights, characters, player, onSelectBoss, o
   // The browser's remembered copy shows at once; the fresh one replaces it when it lands,
   // and a failed fetch keeps the remembered copy instead of an empty profile.
   const [bestsState, setBestsState] = useState({ player: null, rows: [] })
+  const [bestsError, setBestsError] = useState(null)
+  const [attempt, setAttempt] = useState(0) // bumped by the notice's Try again
+  useLoadFailure(bestsError, () => setAttempt((n) => n + 1))
   useEffect(() => {
     if (!isShared) return
+    setBestsError(null)
     let cancelled = false
     getPlayerBests(player)
       .then((rows) => !cancelled && setBestsState({ player, rows }))
-      .catch(() => !cancelled && setBestsState({ player, rows: cachedPlayerBests(player) || [] }))
+      .catch((e) => {
+        if (cancelled) return
+        const rows = cachedPlayerBests(player)
+        if (rows) setBestsState({ player, rows })
+        else setBestsError(e.message || 'Request failed.')
+      })
     return () => {
       cancelled = true
     }
-  }, [player])
+  }, [player, attempt])
+  // Nothing to show yet: no fresh copy for this player and none remembered in this browser.
+  const bestsLoading = isShared && bestsState.player !== player && !cachedPlayerBests(player)
   const bests = useMemo(
     () => (bestsState.player === player ? bestsState.rows : (isShared && cachedPlayerBests(player)) || []),
     [bestsState, player],
@@ -235,11 +277,11 @@ export default function PlayerPage({ fights, characters, player, onSelectBoss, o
       return next
     })
 
-  // Auto-clear the update status after 5s (the reserved row stays, so tables
+  // Auto-clear the update status after 8s (the reserved row stays, so tables
   // below don't shift when it appears/disappears).
   useEffect(() => {
     if (!updateMsg) return
-    const t = setTimeout(() => setUpdateMsg(null), 5000)
+    const t = setTimeout(() => setUpdateMsg(null), 8000)
     return () => clearTimeout(t)
   }, [updateMsg])
 
@@ -248,8 +290,13 @@ export default function PlayerPage({ fights, characters, player, onSelectBoss, o
     setUpdating(true)
     setUpdateMsg(null)
     try {
-      await onUpdateProfile(player)
-      setUpdateMsg({ ok: true, msg: 'Profile updated from the armory.' })
+      const data = await onUpdateProfile(player)
+      const now = data?.updated?.[0]
+      const changed = now && character ? armoryChanges(character, now) : null
+      setUpdateMsg({
+        ok: true,
+        msg: changed ? `✓ Updated: ${changed}` : changed === '' ? '✓ Checked the armory just now, nothing changed' : '✓ Updated from the armory',
+      })
     } catch (e) {
       setUpdateMsg({ ok: false, msg: e.message || 'Update failed.' })
     } finally {
@@ -258,7 +305,7 @@ export default function PlayerPage({ fights, characters, player, onSelectBoss, o
   }
 
   return (
-    <div className="player-page player-layout">
+    <div className={`player-page player-layout ${updating ? 'is-updating' : ''}`} aria-busy={updating}>
       <div className="player-main">
       <div className="page-head">
         <span className="kicker">Player</span>
@@ -351,6 +398,7 @@ export default function PlayerPage({ fights, characters, player, onSelectBoss, o
                   klass={profile.class}
                   valueLabel={rankMetric === 'hps' ? (rankSpec ? healLabelFor(rankSpec) : 'Healing') : 'DPS'}
                   onSelectBoss={onSelectBoss}
+                  loading={bestsLoading}
                 />
               ))}
               {/* M+ comes from the Tauri armory mirror, not logs, so the difficulty /

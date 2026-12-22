@@ -185,6 +185,34 @@ export function playerLogs(fights, player) {
     .sort((a, b) => b.started - a.started)
 }
 
+// How long the raid went on: first pull to the end of the last one, breaks between pulls
+// included. A gap over an hour is another night (or another run) and isn't counted.
+// `fights` is the part of it spent on a boss. Both in ms.
+const RAID_BREAK_MS = 3600000
+export function raidTime(encounters) {
+  let total = 0
+  let fights = 0
+  let from = null
+  let to = null
+  for (const e of [...encounters].sort((a, b) => a.started - b.started)) {
+    const end = e.started + (e.duration || 0)
+    fights += e.duration || 0
+    if (from == null || e.started - to > RAID_BREAK_MS) {
+      if (from != null) total += to - from
+      from = e.started
+      to = end
+    } else to = Math.max(to, end)
+  }
+  if (from != null) total += to - from
+  return { total, fights }
+}
+
+// "3h 05m" / "42m"
+export function formatHours(ms) {
+  const min = Math.round(ms / 60000)
+  return min < 60 ? `${min}m` : `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`
+}
+
 // One uploaded log, broken out into separate encounters (boss kills/pulls).
 // Each encounter is its own ranked player table — kills are kept distinct, not
 // merged. DPS comes straight from the per-fight record (already correct).

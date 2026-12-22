@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { logSummary } from '../lib/rankings.js'
+import { logSummary, raidTime, formatHours } from '../lib/rankings.js'
 import { formatDuration } from '../parser.js'
 import { deleteLog, discreditLog } from '../lib/store.js'
 import { isAdmin, adminToken } from '../lib/admin.js'
@@ -32,6 +32,7 @@ function combatResses(rows) {
 // `nightOf(encounter)` labels the pull tabs by night.
 export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncounterChange, onBack, onDeleted, onChanged, summary = null, title = null, kicker = null, header = null, nightOf = null }) {
   const log = useMemo(() => summary || logSummary(fights, logId), [summary, fights, logId])
+  const time = useMemo(() => raidTime(log.encounters), [log])
   const admin = isAdmin() && !summary
   const focusIndex = useMemo(() => {
     if (focus?.started == null) return 0
@@ -143,6 +144,7 @@ export default function LogPage({ fights, logId, focus, onSelectPlayer, onEncoun
           {kicker || (
             <>
               {log.day} · {log.encounters.length} {log.encounters.length === 1 ? 'encounter' : 'encounters'}
+              {log.encounters.length > 1 && ` · ${formatHours(time.total)} raid time (${formatHours(time.fights)} in boss fights)`}
             </>
           )}
         </p>

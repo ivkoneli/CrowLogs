@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { MPLUS_DUNGEONS, DEFAULT_MPLUS_REALM, getTopRuns } from '../lib/mythicplus.js'
 import { Cols, Head, DungeonCell, RunCells, EmptyRunCells, SkeletonRunRows } from './MythicPlusCard.jsx'
+import { useLoadFailure, isTimeout } from '../lib/netStatus.js'
 import { reportFailure } from '../lib/notify.js'
 import LatestRuns from './LatestRuns.jsx'
 
@@ -85,7 +86,7 @@ export default function HomePage({ onSelectPlayer, onImport }) {
   const [scope, setScope] = useState('week')
   const [bestBy, setBestBy] = useState('score')
   const [state, setState] = useState({ loading: true, data: null, error: null })
-  const [attempt, setAttempt] = useState(0) // bumped by the Retry button
+  const [attempt, setAttempt] = useState(0) // bumped by the notice's Try again
 
   useEffect(() => {
     let cancelled = false
@@ -94,7 +95,7 @@ export default function HomePage({ onSelectPlayer, onImport }) {
       .then((data) => !cancelled && setState({ loading: false, data, error: null }))
       .catch((e) => {
         // Already retried inside getTopRuns; report it so the real cause can be found.
-        reportFailure('home-top-runs', e, { scope })
+        if (!isTimeout(e)) reportFailure('home-top-runs', e, { scope })
         if (!cancelled) setState((s) => ({ loading: false, data: s.data, error: e.message || 'Request failed.' }))
       })
     return () => {
@@ -102,7 +103,9 @@ export default function HomePage({ onSelectPlayer, onImport }) {
     }
   }, [scope, attempt])
 
-  const { loading, data, error } = state
+  const { data, error } = state
+  const loading = state.loading || !!error // a failed load keeps its skeleton
+  useLoadFailure(error, () => setAttempt((n) => n + 1))
   const week = data?.week
   const scopeLabel = scope === 'week' ? 'This week' : 'All time'
 
@@ -150,14 +153,7 @@ export default function HomePage({ onSelectPlayer, onImport }) {
         </div>
       </div>
 
-      {error && !data ? (
-        <div className="error home-error">
-          Couldn’t load Mythic+ runs: {error}
-          <button className="home-retry" onClick={() => setAttempt((n) => n + 1)}>
-            Try again
-          </button>
-        </div>
-      ) : loading && !data ? (
+      {!data ? (
         <div className="home-cards" aria-busy="true" aria-label="Loading Mythic+ runs">
           <section className="player-card mp-card home-card">
             <div className="card-head mp-head">
@@ -173,7 +169,7 @@ export default function HomePage({ onSelectPlayer, onImport }) {
                 <Cols />
                 <Head />
                 <tbody>
-                  <SkeletonRunRows rows={MPLUS_DUNGEONS.length} />
+                  <SkeletonRunRows rows={MPLUS_DUNGEONS.length} tall />
                 </tbody>
               </table>
             </div>

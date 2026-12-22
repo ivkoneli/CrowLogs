@@ -12,6 +12,10 @@ import PlayerPage from './components/PlayerPage.jsx'
 import LogPage from './components/LogPage.jsx'
 import UploadPicker from './components/UploadPicker.jsx'
 import LogLoading from './components/LogLoading.jsx'
+import LogSkeleton from './components/LogSkeleton.jsx'
+import LoadNotice from './components/LoadNotice.jsx'
+import { useLoadFailure } from './lib/netStatus.js'
+import { PlayerSkeleton, GenericSkeleton } from './components/PageSkeleton.jsx'
 import DuplicatePrompt from './components/DuplicatePrompt.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import { getFights, addFights, isShared } from './lib/store.js'
@@ -85,21 +89,25 @@ export default function App() {
   }, [])
 
   // Server-wide kills per raid/boss/difficulty (Tauri + uploads), for the sidebar + boss page.
-  const [killCounts, setKillCounts] = useState([])
+  // null = not loaded yet.
+  const [killCounts, setKillCounts] = useState(null)
 
   const reload = useCallback(async () => {
+    setLoadError('')
+    getKillCounts().then(setKillCounts, () => {})
     try {
       const [data, chars] = await Promise.all([getFights(), getCharacters()])
       setStored(data)
       setCharacters(chars)
-      getKillCounts().then(setKillCounts, () => {})
-      setLoadError('')
-    } catch (e) {
-      setLoadError(e.message)
-    } finally {
       setLoading(false)
+    } catch (e) {
+      // Still loading as far as the page goes: the skeleton stays, LoadNotice offers a retry.
+      setLoadError(e.message || 'Request failed')
     }
   }, [])
+  // The other pages load their own data and don't wait for the fights.
+  const needsFights = !['home', 'mplus', 'guides', 'api'].includes(selection.view)
+  useLoadFailure(needsFights ? loadError : '', reload)
 
   useEffect(() => {
     reload()
@@ -374,8 +382,10 @@ export default function App() {
       <main
         className={`content ${selection.view === 'boss' || selection.view === 'log' || selection.view === 'upload' || selection.view === 'player' || selection.view === 'import' || selection.view === 'home' || selection.view === 'mplus' || selection.view === 'guides' || selection.view === 'raids' || selection.view === 'wrapped' || selection.view === 'api' ? 'content-wide' : ''}`}
       >
-        {loading && selection.view !== 'home' && selection.view !== 'mplus' && selection.view !== 'guides' && selection.view !== 'api' && <div className="empty-state">Loading rankings…</div>}
-        {loadError && <div className="error">Couldn’t load rankings: {loadError}</div>}
+        {loading && !loadError && selection.view !== 'home' && selection.view !== 'mplus' && selection.view !== 'guides' && selection.view !== 'api' && <div className="top-loading-bar" role="progressbar" aria-label="Loading rankings" />}
+        {loading && selection.view === 'player' && <PlayerSkeleton />}
+        {loading && (selection.view === 'log' || selection.view === 'raids') && <LogSkeleton />}
+        {loading && ['upload', 'wrapped', 'import'].includes(selection.view) && <GenericSkeleton />}
 
         <ErrorBoundary resetKey={JSON.stringify(selection)}>
           {selection.view === 'home' && <HomePage onSelectPlayer={onSelectPlayer} onImport={onImport} />}
@@ -409,7 +419,9 @@ export default function App() {
           {!loading && selection.view === 'import' && (
             <ImportPanel onImported={onImported} shared={isShared} />
           )}
-          {!loading && selection.view === 'boss' && (
+          {/* Shared mode: the board is server-side, so it shows (with its own skeleton)
+              without waiting for the uploaded fights. */}
+          {(!loading || isShared) && selection.view === 'boss' && (
             <BossPage
               fights={fights}
               killCounts={killCounts}
@@ -454,6 +466,7 @@ export default function App() {
         </ErrorBoundary>
       </main>
 
+      <LoadNotice />
       {analyzing && <LogLoading fights={analyzing} phase={analyzePhase} />}
       {dupPrompt && (
         <DuplicatePrompt

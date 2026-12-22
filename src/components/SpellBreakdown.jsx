@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { getSpells } from '../lib/store.js'
+import { isTimeout } from '../lib/netStatus.js'
 import { formatDps } from '../parser.js'
 
 const MAX_ROWS = 14
@@ -96,8 +97,15 @@ export function SpellPanel({ fightId, metric, total, durationMs, name, color, an
   )
 
   let body
-  if (state.loading) body = <div className="sb-note">Loading breakdown…</div>
-  else if (state.error) body = <div className="sb-note">Couldn’t load the breakdown.</div>
+  if (state.loading) 
+    body = (
+      <div className="sb-sk" aria-busy="true" aria-label="Loading breakdown">
+        {[92, 78, 70, 58, 46, 34].map((w) => (
+          <span key={w} className="sk" style={{ width: `${w}%` }} />
+        ))}
+      </div>
+    )
+  else if (state.error) body = <div className="sb-note">{isTimeout(state.error) ? 'Request timed out.' : 'Couldn’t load the breakdown.'}</div>
   else if (!state.spells) body = <div className="sb-note">No spell breakdown for this pull. It was imported before breakdowns existed.</div>
   else if (!shown.length) body = <div className="sb-note">No {label.toLowerCase()} done on this pull.</div>
   else

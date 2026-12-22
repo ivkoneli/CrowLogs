@@ -1,0 +1,780 @@
+/* Step-by-step raid view on the guide pages (RaidStage, RaidPlan, RaidPlanEditor). */
+.rp-stage {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  background: #0b0815;
+  border: 1px solid var(--border);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rp-arena {
+  fill: #1c1430;
+  stroke: #4a3a70;
+  stroke-width: 3;
+}
+.rp-shape {
+  fill-opacity: 0.24;
+  stroke-width: 2;
+  stroke-opacity: 0.85;
+}
+.rp-shape.sel {
+  stroke: #fff;
+  stroke-dasharray: 6 4;
+}
+.rp-line {
+  fill: none;
+  stroke-width: 5;
+  stroke-opacity: 0.6;
+  stroke-linecap: round;
+}
+.rp-line.sel {
+  stroke-opacity: 1;
+}
+.rp-line-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 22;
+}
+.rp-zone-tag {
+  pointer-events: none;
+}
+.rp-zone-tag text,
+.rp-under {
+  fill: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: #0b0815;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.rp-path {
+  pointer-events: none;
+}
+.rp-path > path:first-of-type {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-dasharray: 7 6;
+}
+.rp-body {
+  fill: color-mix(in srgb, var(--tk) 78%, #0b0815);
+  stroke: #0b0815;
+  stroke-width: 2;
+}
+/* Debuffed: the circle takes the spell's colour, the ring still tells the role. */
+.rp-body.hit {
+  fill: var(--db);
+  stroke: var(--tk);
+  stroke-width: 4;
+}
+.rp-halo {
+  fill: none;
+  stroke: var(--db);
+  stroke-width: 3;
+  animation: rp-pulse 1.4s ease-in-out infinite;
+}
+@keyframes rp-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+.rp-text {
+  fill: #0b0815;
+  font-weight: 800;
+}
+.rp-boss-bg {
+  fill: #2a1f40;
+}
+.rp-boss-ring {
+  fill: none;
+  stroke: var(--tk);
+  stroke-width: 4;
+}
+.rp-facing {
+  fill: #fff;
+  stroke: #0b0815;
+  stroke-width: 2;
+}
+.rp-sel {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.rp-count-bg {
+  fill: #0b0815;
+  stroke: var(--tk);
+}
+.rp-count {
+  fill: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* controls */
+.rp-btn {
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.rp-btn:hover:not(:disabled) {
+  border-color: var(--accent-2);
+}
+.rp-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.rp-btn.primary {
+  background: #6d3fe0;
+  border-color: #6d3fe0;
+  color: #fff;
+}
+.rp-btn.small {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.78rem;
+}
+.rp-btn.danger {
+  color: #ff8fa3;
+}
+.rp-phases {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 1.4rem;
+  margin-bottom: 0.7rem;
+}
+.rp-phase-name {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.rp-phase.on .rp-phase-name {
+  color: var(--highlight);
+}
+.rp-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.rp-dot {
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+.rp-dot:hover {
+  border-color: var(--accent-2);
+  color: var(--text);
+}
+.rp-dot.done {
+  color: var(--accent-2);
+}
+.rp-dot.on {
+  border-color: var(--highlight);
+  background: rgba(92, 210, 255, 0.14);
+  color: var(--highlight);
+}
+.rp-dot.add {
+  border-style: dashed;
+}
+.rp-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.7rem 0;
+}
+.rp-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.rp-key li::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  background: var(--tk);
+}
+.rp-caption h4 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+.rp-caption-n {
+  margin-right: 0.55rem;
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rp-caption p {
+  margin: 0.15rem 0;
+  line-height: 1.75;
+}
+.rp-note {
+  margin: 0 0 0.7rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.rp-note.warn {
+  color: #ff8fa3;
+}
+.rp-note.ok {
+  color: #3ddc84;
+}
+.rp-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--highlight);
+  text-decoration: underline;
+}
+
+/* editor */
+.rp-editor {
+  outline: none;
+}
+.rp-editor .rg-figure-tools {
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.rp-status {
+  margin-right: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.rp-stage.editable {
+  touch-action: none;
+}
+.rp-stage.editable .rp-token,
+.rp-stage.editable .rp-zone {
+  cursor: grab;
+}
+.rp-stage.dragging,
+.rp-stage.dragging * {
+  cursor: grabbing !important;
+}
+.rp-underlay {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.rp-handle {
+  fill: #fff;
+  stroke: #6d3fe0;
+  stroke-width: 3;
+  cursor: grab;
+}
+.rp-handle[data-kind='via'] {
+  fill: var(--highlight);
+}
+.rp-marquee {
+  fill: rgba(92, 210, 255, 0.12);
+  stroke: var(--highlight);
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+.rp-palette {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.7rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.rp-pal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: grab;
+  touch-action: none;
+}
+.rp-pal:hover {
+  border-color: var(--accent-2);
+}
+.rp-pal i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--tk);
+}
+.rp-pal.zone i {
+  background: rgba(163, 230, 53, 0.3);
+  border: 1.5px solid #a3e635;
+}
+.rp-pal i.rect {
+  border-radius: 2px;
+}
+.rp-pal i.cone {
+  border-radius: 0;
+  border: none;
+  background: #a3e635;
+  clip-path: polygon(50% 100%, 0 0, 100% 0);
+}
+.rp-pal i.line,
+.rp-pal i.arrow {
+  height: 3px;
+  border: none;
+  border-radius: 0;
+  background: #a3e635;
+}
+.rp-pal i.arrow {
+  height: 11px;
+  background: #f8fafc;
+  clip-path: polygon(0 40%, 50% 40%, 50% 0, 100% 50%, 50% 100%, 50% 60%, 0 60%);
+}
+.rp-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 0.3rem;
+  background: var(--border);
+}
+.rp-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  gap: 0.9rem;
+}
+.rp-side {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+  font-size: 0.84rem;
+}
+.rp-side h4,
+.rp-side p {
+  margin: 0;
+  line-height: 1.55;
+}
+.rp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.rp-editor input:not([type='checkbox'], [type='range'], [type='color']),
+.rp-editor select,
+.rp-editor textarea {
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+.rp-editor textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+.rp-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.rp-swatches button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 5px;
+}
+.rp-swatches button.on {
+  border-color: #fff;
+  box-shadow: 0 0 0 1px #000;
+}
+.rp-swatches input {
+  width: 26px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.rp-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.3rem;
+}
+.rp-actions.row {
+  flex-flow: row wrap;
+}
+.rp-editor .rp-actions.row select,
+.rp-editor .rp-under-tools select {
+  width: auto;
+}
+.rp-under-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.rp-under-tools input[type='range'] {
+  width: 90px;
+  vertical-align: middle;
+}
+.rp-text-edit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.2rem;
+  margin-top: 1rem;
+}
+.rp-text-edit > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.rp-hint {
+  margin-top: 0.8rem !important;
+  font-size: 0.78rem;
+}
+.rp-ghost {
+  position: fixed;
+  z-index: 80;
+  transform: translate(-50%, -50%);
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: var(--tk);
+  color: #0b0815;
+  font-size: 0.8rem;
+  font-weight: 800;
+  pointer-events: none;
+}
+@media (max-width: 860px) {
+  .rp-work,
+  .rp-text-edit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rp-dot {
+    min-width: 38px;
+    height: 38px;
+  }
+  .rp-key {
+    margin-left: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rp-halo {
+    animation: none;
+  }
+}
+
+/* arena beside its explanation, notes, entrance, map, full screen */
+.rp-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 1.1rem;
+}
+.rp-debuff-ring {
+  fill: none;
+  stroke: var(--db);
+  stroke-width: 2;
+}
+.rp-note-tag {
+  pointer-events: none;
+}
+.rp-note-tag rect {
+  fill: #0b0815;
+  fill-opacity: 0.92;
+  stroke: var(--tk);
+  stroke-width: 1.5;
+}
+.rp-note-tag text {
+  fill: #fff;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.rp-entrance circle {
+  fill: #0b0815;
+  stroke: #fde68a;
+  stroke-width: 2.5;
+}
+.rp-entrance path {
+  fill: #fde68a;
+}
+.rp-entrance text {
+  fill: #fde68a;
+  font-size: 15px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: #0b0815;
+  stroke-width: 4px;
+}
+.rp-stage.editable .rp-entrance {
+  cursor: grab;
+}
+.rp-map {
+  opacity: 0.75;
+  pointer-events: none;
+}
+.rp-stage.with-map .rp-arena {
+  fill-opacity: 0.25;
+  stroke: #0b0815;
+}
+.rp-debuffs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rp-debuffs li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.rp-debuffs img {
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--db);
+  border-radius: 7px;
+}
+.rp-debuffs strong,
+.rp-debuffs span {
+  display: block;
+  line-height: 1.4;
+}
+.rp-debuffs span {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.rp-keys {
+  margin-top: 1rem !important;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+html.rp-lock {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+/* The spell tooltip has to stay above the full-screen view. */
+div.rg-tip {
+  z-index: 110;
+}
+section.rg-card.rp-full {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  margin: 0;
+  padding: 0.9rem 1.3rem;
+  border: none;
+  border-radius: 0;
+  background: var(--bg);
+  overflow: auto;
+}
+.rp-full .rp-player {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.rp-full .rp-view {
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 460px);
+  gap: 1.6rem;
+}
+.rp-full .rp-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.rp-full .rp-main .rp-stage {
+  flex: 1;
+  min-height: 0;
+}
+.rp-full .rp-player .rp-caption {
+  overflow: auto;
+  font-size: 1.1rem;
+}
+.rp-full .rp-player .rp-caption h4 {
+  font-size: 1.4rem;
+}
+.rp-full .rp-editor .rp-stage {
+  max-height: calc(100vh - 215px);
+}
+@media (max-width: 860px) {
+  .rp-view,
+  .rp-full .rp-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rp-full .rp-player,
+  .rp-full .rp-main {
+    display: block;
+    height: auto;
+  }
+  .rp-keys {
+    display: none;
+  }
+}
+
+/* one line at a time */
+.rp-token {
+  transition: opacity 0.25s;
+}
+.rp-pips {
+  display: flex;
+  gap: 0.3rem;
+  margin: 0.2rem 0 0.6rem;
+}
+.rp-pips button {
+  flex: 1;
+  max-width: 56px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  background: linear-gradient(var(--border), var(--border)) center / 100% 5px no-repeat;
+}
+.rp-pips button.done {
+  background-image: linear-gradient(var(--accent-2), var(--accent-2));
+}
+.rp-pips button.on {
+  background-image: linear-gradient(var(--highlight), var(--highlight));
+}
+.rp-caption .rp-line-text {
+  margin: 0.3rem 0;
+  padding: 0.1rem 0 0.1rem 0.7rem;
+  border-left: 3px solid transparent;
+  opacity: 0.5;
+}
+.rp-caption .rp-line-text.on {
+  border-left-color: var(--highlight);
+  opacity: 1;
+}
+.rp-part-tag circle {
+  fill: #fff;
+  stroke: #0b0815;
+  stroke-width: 1.5;
+}
+.rp-part-tag text {
+  fill: #0b0815;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* spotlight, countdowns, examples, role guides */
+.rp-veil {
+  fill: #06040d;
+  fill-opacity: 0.58;
+  pointer-events: none;
+}
+.rp-token.mine .rp-body {
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+.rp-named {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+.rp-token.named .rp-body {
+  fill: var(--tk);
+}
+.rp-caught {
+  fill: #ef4444;
+  fill-opacity: 0.35;
+  stroke: #ef4444;
+  stroke-width: 4;
+  animation: rp-pulse 0.45s ease-in-out 3;
+}
+.rp-mark circle {
+  fill: #16a34a;
+  stroke: #0b0815;
+  stroke-width: 1.5;
+}
+.rp-mark.bad circle {
+  fill: #dc2626;
+}
+.rp-mark path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rp-blast {
+  pointer-events: none;
+}
+.rp-blast .reach {
+  fill: var(--db);
+  fill-opacity: 0.1;
+  stroke: var(--db);
+  stroke-width: 2;
+  stroke-dasharray: 5 6;
+}
+.rp-blast .wave {
+  fill: var(--db);
+  fill-opacity: 0.45;
+  stroke: #fff;
+  stroke-width: 4;
+}
+.rp-blast .clock {
+  fill: #0b0815;
+  stroke: #3b3252;
+  stroke-width: 4;
+}
+.rp-blast .hand {
+  fill: none;
+  stroke: var(--db);
+  stroke-width: 4;
+}
+.rp-blast .count {
+  fill: #fff;
+  font-size: 19px;
+  font-weight: 800;
+}
+.rp-blast .yards {
+  fill: var(--db);
+  font-size: 13px;
+  font-weight: 700;
+}
+.rp-player .rg-filter {
+  margin-bottom: 0.7rem;
+}
+.rp-guide-for {
+  margin: 0 0 0.35rem !important;
+  font-size: 0.8em;
+  font-weight: 700;
+  color: var(--role);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rp-caught {
+    animation: none;
+  }
+}
+.rp-blast-edit {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}

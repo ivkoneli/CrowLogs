@@ -23,8 +23,9 @@ import {
 } from '../lib/mythicplus.js'
 import { LEGION_CLASSES, classColor, specsOf, specIconUrl, classIconUrl } from '../lib/classes.js'
 import { selectionToHash, inAppClick } from '../lib/router.js'
-import { Medal, Pager, RankMove } from './MythicPlusCard.jsx'
+import { Medal, Pager, PagerSpace, RankMove } from './MythicPlusCard.jsx'
 import { RankBauble, TopGift } from './Festive.jsx'
+import { useLoadFailure } from '../lib/netStatus.js'
 import ClassSpecPicker from './ClassSpecPicker.jsx'
 
 // Realm slug → short label for the filter and the tag after a name.
@@ -59,7 +60,20 @@ const pct = (v) => `${v.toFixed(1)}%`
 // pillar, the one under the name the class's own share. Clicking a pillar (or its icon)
 // filters the rankings to that spec, the class name to the whole class; clicking the
 // active one again clears it. Colors are the game's class colors.
-function PopulationChart({ population, klass, spec, minKey, onPick }) {
+// Stand-in population while the real one loads: the chart renders with these made-up
+// shares, every bar/icon/label shimmering (.mr-chart-sk), so it has its final height.
+const SKELETON_POPULATION = new Map(
+  LEGION_CLASSES.map((c, i) => [
+    c.name,
+    {
+      players: 100 - i * 6,
+      specs: new Map(specsOf(c.name).map((s, j) => [s.name, Math.max(4, (100 - i * 6) / (j + 1.4))])),
+    },
+  ]),
+)
+
+function PopulationChart({ population, klass, spec, minKey, onPick, skeleton = false }) {
+  if (skeleton) population = SKELETON_POPULATION
   const classes = LEGION_CLASSES.map((c) => ({ name: c.name, ...(population.get(c.name) || { players: 0, specs: new Map() }) }))
     .sort((a, b) => b.players - a.players)
   const total = classes.reduce((sum, c) => sum + c.players, 0)
@@ -80,7 +94,12 @@ function PopulationChart({ population, klass, spec, minKey, onPick }) {
   const filtered = !!klass
 
   return (
-    <figure className="mr-chart" aria-label="Spec popularity: share of ranked players on each spec">
+    <figure
+      className={`mr-chart ${skeleton ? 'mr-chart-sk' : ''}`}
+      aria-label="Spec popularity: share of ranked players on each spec"
+      aria-busy={skeleton || undefined}
+      aria-hidden={skeleton || undefined}
+    >
       <figcaption className="mr-chart-cap">
         <span className="mr-chart-title">Spec popularity</span>
         <span className="muted">
@@ -273,16 +292,45 @@ function BestCell({ dungeon, run }) {
 // Key levels the rankings can be narrowed to: players who TIMED a key this high or higher.
 const KEY_LEVELS = [10, 15, 20]
 
+// A page of shimmering rows while the first page loads: same columns and row height as
+// the real ones, so the table (and the pager under it) never jumps when they arrive.
+const SK_NAMES = ['58%', '72%', '50%', '66%', '80%']
+function SkeletonRankRows() {
+  return Array.from({ length: RANKINGS_PAGE_SIZE }, (_, i) => (
+    <tr key={i} className="mr-sk-row" aria-hidden="true">
+      <td className="rank">
+        <span className="sk sk-cell sk-xs" />
+      </td>
+      <td className="mr-player">
+        <span className="sk sk-cell" style={{ width: SK_NAMES[i % SK_NAMES.length] }} />
+      </td>
+      <td className="mr-guild">
+        <span className="sk sk-cell" style={{ width: SK_NAMES[(i + 2) % SK_NAMES.length] }} />
+      </td>
+      <td className="num">
+        <span className="sk sk-cell sk-sm" />
+      </td>
+      {MPLUS_DUNGEONS.map((d) => (
+        <td key={d.id} className="mr-cell">
+          <span className="sk sk-cell sk-xs" />
+        </td>
+      ))}
+    </tr>
+  ))
+}
+
 export default function MythicRankingsPage({ klass, spec, realm, guild, minKey, search, page, focus, onNavigate, onSelectPlayer }) {
   const [state, setState] = useState({ loading: true, rows: [], error: null })
   const [population, setPopulation] = useState(null)
   const [guilds, setGuilds] = useState([])
   const [updated, setUpdated] = useState(null)
+  const [popError, setPopError] = useState(null)
+  const [attempt, setAttempt] = useState(0) // bumped by the notice's Try again
   useEffect(() => {
     getLastUpdated()
       .then(setUpdated)
       .catch(() => setUpdated(null))
-  }, [])
+  }, [attempt])
   // What's typed in the search box. The applied search lives in the URL (`search`); typing
   // updates it after a short pause, and Back/Forward or a shared link fills the box.
   const [text, setText] = useState(search || '')
@@ -303,19 +351,24 @@ export default function MythicRankingsPage({ klass, spec, realm, guild, minKey, 
     return () => {
       cancelled = true
     }
-  }, [klass, spec, armoryRealm, guild, minKey, page, findName, findRealm, query])
+  }, [klass, spec, armoryRealm, guild, minKey, page, findName, findRealm, query, attempt])
 
   // The spec chart follows the realm and key filters (not class/spec/search: it IS the
   // class picker).
   useEffect(() => {
     let cancelled = false
+    setPopError(null)
     getPopulation(armoryRealm, minKey)
       .then((p) => !cancelled && setPopulation(p))
-      .catch(() => !cancelled && setPopulation(null))
+      .catch((e) => {
+        if (cancelled) return
+        setPopulation(null)
+        setPopError(e.message || 'Request failed.')
+      })
     return () => {
       cancelled = true
     }
-  }, [armoryRealm, minKey])
+  }, [armoryRealm, minKey, attempt])
   useEffect(() => {
     let cancelled = false
     getGuilds(armoryRealm)
@@ -324,9 +377,11 @@ export default function MythicRankingsPage({ klass, spec, realm, guild, minKey, 
     return () => {
       cancelled = true
     }
-  }, [armoryRealm])
+  }, [armoryRealm, attempt])
 
-  const { loading, rows, error } = state
+  const { rows, error } = state
+  const loading = state.loading || !!error // a failed load keeps its skeleton
+  useLoadFailure(error || popError, () => setAttempt((n) => n + 1))
   // A page past the end (an old link, or a search that now has fewer matches) has no rows:
   // fall back to page 1 rather than showing an empty list.
   const pastEnd = !loading && !error && rows.length === 0 && page > 1
@@ -369,9 +424,14 @@ export default function MythicRankingsPage({ klass, spec, realm, guild, minKey, 
 
   return (
     <div className="mr-page">
-      {updated && (
+      {updated ? (
         <div className="mr-updated" title={updated.toLocaleString()}>
           <span className="mr-updated-label">Last updated:</span> {formatUpdated(updated)}
+        </div>
+      ) : (
+        // Same pill, shimmering, so the page doesn't shift down when the time arrives.
+        <div className="mr-updated mr-updated-sk sk" aria-hidden="true">
+          <span className="mr-updated-label">Last updated:</span> Dec 19, 16:05 · 24 min ago
         </div>
       )}
       <div className="page-head">
@@ -434,13 +494,13 @@ export default function MythicRankingsPage({ klass, spec, realm, guild, minKey, 
         </label>
       </div>
 
-      {population && <PopulationChart population={population} klass={klass} spec={spec} minKey={minKey} onPick={setFilter} />}
+      {population ? (
+        <PopulationChart population={population} klass={klass} spec={spec} minKey={minKey} onPick={setFilter} />
+      ) : (
+        <PopulationChart skeleton onPick={() => {}} />
+      )}
 
-      {error ? (
-        <div className="error">Couldn’t load the rankings: {error}</div>
-      ) : loading && !rows.length ? (
-        <div className="empty-state">Loading rankings…</div>
-      ) : !rows.length ? (
+      {!rows.length && !loading ? (
         <div className="empty-state">
           {query
             ? `No player matching “${query}” in ${scope === 'All players' ? 'the rankings' : `the ${scope} rankings`}.`
@@ -450,7 +510,7 @@ export default function MythicRankingsPage({ klass, spec, realm, guild, minKey, 
         </div>
       ) : (
         <>
-          <div className={`table-scroll ${loading ? 'mr-loading' : ''}`}>
+          <div className={`table-scroll ${loading && rows.length ? 'mr-loading' : ''}`}>
             <table className="meter mr-table">
               <thead>
                 <tr>
@@ -472,6 +532,7 @@ export default function MythicRankingsPage({ klass, spec, realm, guild, minKey, 
                 </tr>
               </thead>
               <tbody>
+                {!rows.length && <SkeletonRankRows />}
                 {rows.map((r) => {
                   const key = memberPlayerKey(r.name, r.realm)
                   const rowSpec = r.spec || null
@@ -526,7 +587,7 @@ export default function MythicRankingsPage({ klass, spec, realm, guild, minKey, 
               </tbody>
             </table>
           </div>
-          <Pager page={shownPage} pages={pages} onChange={setPage} />
+          {rows.length ? <Pager page={shownPage} pages={pages} onChange={setPage} /> : <PagerSpace />}
         </>
       )}
     </div>

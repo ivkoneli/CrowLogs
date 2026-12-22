@@ -766,5 +766,29 @@
   "name": "Ice Block",
   "icon": "spell_frost_frost",
   "desc": "Encases you in a block of ice, protecting you from all attacks and damage for X sec, but during that time you cannot attack, move, or cast spells. Causes Hypothermia, preventing you from recasting Ice Block for X sec."
+ },
+ "ringOfFrost": {
+  "id": 113724,
+  "name": "Ring of Frost",
+  "icon": "spell_frost_ring-of-frost",
+  "desc": "Mage talent. Summons a ring on the ground; enemies that enter it are frozen in place."
+ },
+ "legSweep": {
+  "id": 119381,
+  "name": "Leg Sweep",
+  "icon": "ability_monk_legsweep",
+  "desc": "Monk. Knocks down and stuns all enemies around the Monk."
+ },
+ "chaosNova": {
+  "id": 179057,
+  "name": "Chaos Nova",
+  "icon": "spell_fire_felfirenova",
+  "desc": "Demon Hunter. Stuns all enemies around the Demon Hunter."
+ },
+ "shadowfury": {
+  "id": 30283,
+  "name": "Shadowfury",
+  "icon": "ability_warlock_shadowfurytga",
+  "desc": "Warlock. Stuns all enemies in the target area."
  }
 }

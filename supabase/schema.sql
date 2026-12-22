@@ -1452,3 +1452,16 @@ alter table raid_bests set (autovacuum_vacuum_scale_factor = 0.01, autovacuum_va
 select cron.schedule('vacuum-public-tables', '15 3 * * *', $$vacuum (analyze) mplus_runs; vacuum (analyze) raid_bests$$);
 select cron.schedule('vacuum-after-full-mplus', '30 5 * * 3', $$vacuum (analyze) mplus_runs$$);
 
+
+-- Step-by-step raid plans (#/guides), one per boss, edited by the admin on the site.
+-- Written only by the save-raid-plan edge function; a boss without a row uses the plan
+-- shipped in src/lib/raidPlans.
+create table if not exists raid_plans (
+  slug text primary key,
+  plan jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table raid_plans enable row level security;
+drop policy if exists "public read" on raid_plans;
+create policy "public read" on raid_plans for select using (true);
+grant select on raid_plans to anon, authenticated;

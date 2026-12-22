@@ -71,7 +71,7 @@ export const GUIDES = [
       { label: 'Range check', text: 'Type **/range 8** in /s so you always see who your {s:rot} would hit' },
       { label: 'MC breaks at', text: '50% HP. Bring them down gently, no big burst' },
     ],
-    mapNote: 'Clutch of Corruption: the pink rock arena. The swirl on its left is the entrance portal.',
+    mapNote: 'Clutch of Corruption: the pink rock arena. You come in through the passage at the top right.',
     specifics: [
       { text: '{c:Warrior}s: take {s:shockwave}. One Shockwave plus help from 2 or so DPS solves the mind control by itself, if everyone follows the plan.' },
       { text: 'Always {s:bloodlust} on pull.' },
@@ -662,6 +662,7 @@ export const GUIDES = [
   },
 ]
 
+export const hasMap = (guide) => !/no drawn in-game map/.test(guide.mapNote)
 export const guideBySlug = (slug) => GUIDES.find((g) => g.slug === slug) || null
 
 // Spell keys a guide mentions, in first-seen order: used for its "Abilities" list.

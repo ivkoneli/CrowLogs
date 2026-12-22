@@ -1,3 +1,4 @@
+import { useLoadFailure } from '../lib/netStatus.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   MPLUS_DUNGEONS,
@@ -246,9 +247,9 @@ export function EmptyRunCells() {
 // Placeholder rows while runs load: the same columns as RunCells, shimmering (`.sk`).
 // Widths vary a little per row so it reads as a table, not a striped block.
 const SK_PARTY = ['62%', '74%', '55%', '68%', '80%']
-export function SkeletonRunRows({ rows = 8, rank = false }) {
+export function SkeletonRunRows({ rows = 8, rank = false, tall = false }) {
   return Array.from({ length: rows }, (_, i) => (
-    <tr key={i} className="mp-sk-row" aria-hidden="true">
+    <tr key={i} className={`mp-sk-row ${tall ? 'mp-sk-tall' : ''}`} aria-hidden="true">
       {rank && (
         <td className="num">
           <span className="sk sk-cell sk-xs" />
@@ -451,7 +452,7 @@ export function Pager({ page, pages, onChange }) {
 
 // Invisible stand-in for the pager: keeps its space when a filter or search leaves a single
 // page, so the card's height (and everything below it) doesn't move.
-function PagerSpace() {
+export function PagerSpace() {
   return (
     <div className="mp-pager mp-pager-ghost" aria-hidden="true">
       <button className="mp-page" disabled tabIndex={-1}>
@@ -556,8 +557,10 @@ export default function MythicPlusCard({ player, klass, onSelectPlayer, onSelect
   // Teammates search: find one name among everyone they've run with (accent-free).
   const [mateQuery, setMateQuery] = useState('')
 
+  const [attempt, setAttempt] = useState(0) // bumped by the notice's Try again
   useEffect(() => {
     let cancelled = false
+    setState((s) => (s.error ? { loading: true, runs: [], error: null } : s))
     getPlayerRuns(player)
       .then((runs) => !cancelled && setState({ loading: false, runs, error: null }))
       .catch((e) => !cancelled && setState({ loading: false, runs: [], error: e.message || 'Request failed.' }))
@@ -568,9 +571,11 @@ export default function MythicPlusCard({ player, klass, onSelectPlayer, onSelect
     return () => {
       cancelled = true
     }
-  }, [player])
+  }, [player, attempt])
 
-  const { loading, runs: allRuns } = state
+  const { runs: allRuns } = state
+  const loading = state.loading || !!state.error // a failed load keeps its skeleton
+  useLoadFailure(state.error, () => setAttempt((n) => n + 1))
   // This player's own party entry in a run (carries the spec they played).
   const selfIn = (run) => run.party.find((p) => isMember(p, selfName, realm))
   // Class from the profile, else from the runs themselves (M+-only players have no profile).
@@ -630,9 +635,19 @@ export default function MythicPlusCard({ player, klass, onSelectPlayer, onSelect
 
   let body
   if (loading) {
-    body = <div className="empty-state mp-empty">Loading Mythic+ runs…</div>
-  } else if (state.error) {
-    body = <div className="error">Couldn’t load Mythic+ runs: {state.error}</div>
+    // The view's own table, shimmering, so the card has its final size before the runs land.
+    body = (
+      <div className="table-scroll" aria-busy="true" aria-label="Loading Mythic+ runs">
+        <table className="meter mp-meter">
+          <Cols />
+          <Head />
+          <tbody>
+            {/* Best runs rows carry the dungeon banner, so they're taller. */}
+            <SkeletonRunRows rows={view === 'best' ? MPLUS_DUNGEONS.length : view === 'teammates' ? MATES_PAGE_SIZE : PAGE_SIZE} tall={view === 'best'} />
+          </tbody>
+        </table>
+      </div>
+    )
   } else if (!allRuns.length) {
     body = (
       <div className="empty-state mp-empty">
@@ -821,6 +836,11 @@ export default function MythicPlusCard({ player, klass, onSelectPlayer, onSelect
           </div>
         </div>
       </div>
+      {loading && (
+        <div className="mp-spec-row" aria-hidden="true">
+          <span className="sk sk-cell sk-spec-tabs" />
+        </div>
+      )}
       {!loading && !state.error && allRuns.length > 0 && (
 
         <div className="mp-spec-row">

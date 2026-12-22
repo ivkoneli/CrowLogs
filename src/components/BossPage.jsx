@@ -3,9 +3,10 @@ import { bossRanking, realmsIn, realmOf, killCount, groupBySpec, difficultiesFor
 import { getRaidBoard } from '../lib/raidBests.js'
 import { isShared } from '../lib/store.js'
 import { classColor, roleOf } from '../lib/classes.js'
+import { useLoadFailure } from '../lib/netStatus.js'
 import FilterBar from './FilterBar.jsx'
-import { Pager } from './MythicPlusCard.jsx'
-import { MeterHead, MeterRow, MetricToggle } from './Meter.jsx'
+import { Pager, PagerSpace } from './MythicPlusCard.jsx'
+import { MeterHead, MeterRow, MetricToggle, SkeletonMeterRows } from './Meter.jsx'
 
 // Opens on Mythic; "All difficulties" is still in the dropdown.
 const EMPTY = { difficulty: 'Mythic', class: null, spec: null, role: null, faction: null, realm: null }
@@ -66,6 +67,7 @@ export default function BossPage({ fights, killCounts, raid, boss, onSelectPlaye
   // Server-wide board (every Tauri kill + uploaded logs), filtered on the server. Without
   // Supabase (local-only mode) the uploaded fights are ranked in the browser as before.
   const [board, setBoard] = useState({ key: null, rows: [], total: 0, error: '' })
+  const [attempt, setAttempt] = useState(0) // bumped by the notice's Try again
   const boardKey = JSON.stringify([raid, boss, metric, filter, bySpec, page, trusted])
   // Any other change starts over on page 1.
   useEffect(() => setPage(1), [raid, boss, metric, filter, bySpec, trusted])
@@ -79,8 +81,12 @@ export default function BossPage({ fights, killCounts, raid, boss, onSelectPlaye
     return () => {
       cancelled = true
     }
-  }, [raid, boss, metric, filter, bySpec, page, trusted, boardKey])
-  const loading = isShared && board.key !== boardKey
+  }, [raid, boss, metric, filter, bySpec, page, trusted, boardKey, attempt])
+  const loading = isShared && (board.key !== boardKey || !!board.error) // a failed load keeps its skeleton
+  useLoadFailure(board.key === boardKey ? board.error : '', () => {
+    setBoard((b) => ({ ...b, error: '', key: null }))
+    setAttempt((n) => n + 1)
+  })
 
   // A board row from an uploaded log is matched to that fight: its id (hovering shows the
   // per-spell breakdown) and, where the stored best lacks them, the fight's merged build —
@@ -155,7 +161,7 @@ export default function BossPage({ fights, killCounts, raid, boss, onSelectPlaye
           {boss} <span className="title-diff">{difficulty || 'All Difficulties'}</span>
         </h2>
         <p className="kills">
-          {kills} {kills === 1 ? 'Kill' : 'Kills'}
+          {isShared && !killCounts ? <span className="sk sk-kills" /> : `${kills} ${kills === 1 ? 'Kill' : 'Kills'}`}
         </p>
         <div className="meter-controls">
           <MetricToggle metric={metric} onChange={setMetric} />
@@ -189,10 +195,19 @@ export default function BossPage({ fights, killCounts, raid, boss, onSelectPlaye
         </div>
       </div>
 
-      {board.error ? (
-        <div className="error">Couldn’t load the rankings: {board.error}</div>
-      ) : loading && !board.rows.length ? (
-        <div className="empty-state">Loading rankings…</div>
+      {loading && !board.rows.length ? (
+        // The board's own table, shimmering: no layout jump when the rows land.
+        <div aria-busy="true" aria-label="Loading rankings">
+          <div className="table-scroll">
+            <table className="meter boss-meter">
+              <MeterHead metric={metric} />
+              <tbody>
+                <SkeletonMeterRows rows={PAGE_SIZE} />
+              </tbody>
+            </table>
+          </div>
+          {!bySpec && <PagerSpace />}
+        </div>
       ) : empty ? (
         <div className="empty-state">
           <p>No {difficulty ? `${difficulty} ` : ''}kills of this boss recorded yet.</p>

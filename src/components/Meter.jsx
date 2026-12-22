@@ -208,6 +208,50 @@ export function MeterRow({
   )
 }
 
+// Shimmering stand-in rows while a leaderboard loads: the MeterRow columns at its height,
+// so the table is already its final size when the real rows land.
+const SK_NAME = ['62%', '78%', '55%', '70%', '84%']
+export function SkeletonMeterRows({ rows = 10, showTime = true }) {
+  return Array.from({ length: rows }, (_, i) => (
+    <tr key={i} className="meter-sk-row" aria-hidden="true">
+      <td className="rank">
+        <span className="sk sk-cell sk-xs" />
+      </td>
+      <td className="name-cell">
+        <span className="sk sk-cell sk-meter-name" style={{ width: SK_NAME[i % SK_NAME.length] }} />
+      </td>
+      <td className="num">
+        <span className="sk sk-cell sk-sm" />
+      </td>
+      <td className="num">
+        <span className="sk sk-cell sk-xs" />
+      </td>
+      <td className="num">
+        <span className="sk sk-cell sk-xs" />
+      </td>
+      <td className="talents-col">
+        <span className="sk sk-cell sk-talents" />
+      </td>
+      <td className="talents-col">
+        <span className="sk sk-cell sk-icons2" />
+      </td>
+      <td className="talents-col">
+        <span className="sk sk-cell sk-icons2" />
+      </td>
+      {showTime && (
+        <td className="num">
+          <span className="sk sk-cell sk-xs" />
+        </td>
+      )}
+      {showTime && (
+        <td className="num">
+          <span className="sk sk-cell sk-sm" />
+        </td>
+      )}
+    </tr>
+  ))
+}
+
 // Segmented Damage / Healing toggle shared across pages. `healLabel` lets a page
 // rename the healing side (e.g. "Absorbs" on a tank's profile, "Heals" on a healer's).
 export function MetricToggle({ metric, onChange, healLabel = 'Healing' }) {

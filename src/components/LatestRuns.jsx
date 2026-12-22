@@ -10,6 +10,7 @@ import {
   dungeonIconUrl,
   runScore,
 } from '../lib/mythicplus.js'
+import { useLoadFailure } from '../lib/netStatus.js'
 import { Cols, Head, DungeonCell, RunCells, Pager, SkeletonRunRows } from './MythicPlusCard.jsx'
 
 const KEY_LEVELS = [10, 15, 20]
@@ -37,11 +38,12 @@ export default function LatestRuns({ onSelectPlayer }) {
   const [state, setState] = useState({ runs: [], total: null, loading: true, error: null })
   const [updated, setUpdated] = useState(null)
 
+  const [attempt, setAttempt] = useState(0) // bumped by the notice's Try again
   useEffect(() => {
     getLastUpdated()
       .then(setUpdated)
       .catch(() => {})
-  }, [])
+  }, [attempt])
 
   // A filter or sort change starts over on page 1; the page is fetched on its own.
   const [page, setPage] = useState(1)
@@ -56,13 +58,15 @@ export default function LatestRuns({ onSelectPlayer }) {
     return () => {
       cancelled = true
     }
-  }, [filters, page])
+  }, [filters, page, attempt])
 
   const set = (patch) => {
     setFilters((f) => ({ ...f, ...patch }))
     setPage(1)
   }
-  const { runs, total, loading, error } = state
+  const { runs, total, error } = state
+  const loading = state.loading || !!error // a failed load keeps its skeleton
+  useLoadFailure(error, () => setAttempt((n) => n + 1))
   const pages = Math.max(1, Math.ceil((total || 0) / LATEST_PAGE_SIZE))
 
   return (
@@ -124,9 +128,7 @@ export default function LatestRuns({ onSelectPlayer }) {
         </div>
       </div>
 
-      {error && !runs.length ? (
-        <div className="error">Couldn’t load the latest runs: {error}</div>
-      ) : !runs.length && !loading ? (
+      {!runs.length && !loading ? (
         <div className="empty-state mp-empty">No runs match these filters.</div>
       ) : (
         <div className="table-scroll">
@@ -160,9 +162,8 @@ export default function LatestRuns({ onSelectPlayer }) {
         <div className="lr-more">
           <Pager page={page} pages={pages} onChange={setPage} />
           <span className="muted">
-            {loading ? 'Loading…' : `page ${page.toLocaleString('en-US')} of ${pages.toLocaleString('en-US')}`}
+            {`page ${page.toLocaleString('en-US')} of ${pages.toLocaleString('en-US')}`}
           </span>
-          {error && <span className="lr-error">Couldn’t load the page: {error}</span>}
         </div>
       )}
     </section>

@@ -6,6 +6,7 @@ import {
   ROLE_INFO,
   guideBySlug,
   guideSpells,
+  hasMap,
   drawingUrl,
   mapUrl,
   portraitUrl,
@@ -14,6 +15,7 @@ import {
 } from '../lib/raidGuides.js'
 import { classColor } from '../lib/classes.js'
 import { selectionToHash, inAppClick } from '../lib/router.js'
+import RaidPlan from './RaidPlan.jsx'
 
 // ───────────── spell tooltip (one shared popover for the whole page) ─────────────
 // Hover shows it, click pins it (that's how it opens on a phone). It carries the
@@ -253,6 +255,8 @@ function Legend({ items }) {
   )
 }
 
+const renderText = (text) => <Rich text={text} />
+
 const FILTERS = [
   { value: null, label: 'Everyone' },
   { value: 'tank', label: 'Tank' },
@@ -374,6 +378,8 @@ export default function RaidGuidesPage({ boss, onSelectGuide }) {
           <GuideList items={guide.specifics} filter={filter} />
         </section>
 
+        <RaidPlan key={guide.slug} guide={guide} role={filter} roles={FILTERS} setRole={setFilter} renderText={renderText} />
+
         <section className="rg-card">
           <div className="rg-figure-head">
             <h3>Positioning</h3>
@@ -399,7 +405,7 @@ export default function RaidGuidesPage({ boss, onSelectGuide }) {
           <Drawing guide={guide} annotated={annotated} labels={labels} />
           <div className="rg-figure-foot">
             <Legend items={guide.legend} />
-            {!/no drawn in-game map/.test(guide.mapNote) ? (
+            {hasMap(guide) ? (
               <figure className="rg-map">
                 <a href={mapUrl(guide.slug)} target="_blank" rel="noopener noreferrer" title="Open the in-game map">
                   <img src={mapUrl(guide.slug)} alt={`${guide.name} in-game map`} loading="lazy" />

@@ -3,6 +3,7 @@
 // The boss board and the profile's Rankings tab read these instead of the uploaded fights,
 // which stay the source of logs, history and per-spell breakdowns.
 import { supabase } from './supabase.js'
+import { TIMED_OUT } from './netStatus.js'
 import { LEGION_CLASSES } from './classes.js'
 
 // Spec names → role is unique in Legion (every "Holy" heals, every "Protection" tanks), so a
@@ -114,7 +115,7 @@ async function fetchPlayerBests(player) {
       data = res.data
       break
     }
-    if (attempt >= 2) throw res.error
+    if (attempt >= 2 || res.error.message === TIMED_OUT) throw res.error
     await new Promise((r) => setTimeout(r, 800 * (attempt + 1)))
   }
   return (data || []).map((r) => ({

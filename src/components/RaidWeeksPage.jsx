@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import LogPage from './LogPage.jsx'
 import { crowsWeeks, wrappedWeeks, crowsLogs, realDate, fmtNight, fmtRange, shortBoss, WRAPPED } from '../lib/raidWeeks.js'
+import { raidTime, formatHours } from '../lib/rankings.js'
 import { DIFFICULTIES, raidArt } from '../lib/raids.js'
 import { selectionToHash, inAppClick } from '../lib/router.js'
 import WrappedStory from './WrappedStory.jsx'
@@ -26,6 +27,10 @@ function firstKillLine(bosses) {
 function weekKicker(w) {
   const parts = [w.nights.map(fmtNight).join(' + '), plural(w.pulls, 'pull'), plural(w.wipes, 'wipe'), plural(w.kills, 'kill')]
   if (w.logIds.length && w.logIds.every((id) => id.startsWith('log_tauri_'))) parts.push('kills only: this night wasn’t logged')
+  else if (w.log) {
+    const t = raidTime(w.log.encounters)
+    parts.push(`${formatHours(t.total)} raid time (${formatHours(t.fights)} in boss fights)`)
+  }
   return parts.join(' · ')
 }
 
@@ -143,6 +148,7 @@ function Wrapped({ fights, week, story, fresh, onNavigate, onSelectPlayer, onRew
   const lastNight = lastKill ? new Date(realDate(lastKill.started).getTime() - EVENING) : null
   const days = firstNight && lastNight ? Math.round((Date.UTC(lastNight.getUTCFullYear(), lastNight.getUTCMonth(), lastNight.getUTCDate()) - Date.UTC(firstNight.getUTCFullYear(), firstNight.getUTCMonth(), firstNight.getUTCDate())) / 86400000) : null
   const sum = (k) => weeks.reduce((s, w) => s + (k === 'nights' ? w.nights.length : w[k]), 0)
+  const hours = Math.round(weeks.reduce((s, w) => s + (w.log ? raidTime(w.log.encounters).total : 0), 0) / 3600000)
   const header = (
     <div className="rw-wrapped">
       <div className="rw-hero" style={heroArt(WRAPPED.raid)}>
@@ -161,6 +167,7 @@ function Wrapped({ fights, week, story, fresh, onNavigate, onSelectPlayer, onRew
           <span><b>{sum('nights')}</b> raid nights</span>
           <span><b>{sum('pulls')}</b> pulls</span>
           <span><b>{sum('wipes')}</b> wipes logged</span>
+          <span title="First to last pull of every logged night"><b>{hours}</b> hours raided</span>
         </div>
       </div>
       {firstNight && lastNight && (

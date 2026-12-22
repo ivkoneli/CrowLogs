@@ -5,6 +5,7 @@
 // leaderboards. Tauri only publishes per-dungeon boards, so the mirror is what makes a
 // single player's history one indexed lookup (`members` array contains the name).
 import { supabase } from './supabase.js'
+import { TIMED_OUT } from './netStatus.js'
 import { MPLUS_DUNGEONS, MPLUS_REALMS, MPLUS_BOARD_OF, DEFAULT_MPLUS_REALM } from './mplusDungeons.js'
 
 export { MPLUS_DUNGEONS, MPLUS_REALMS, DEFAULT_MPLUS_REALM }
@@ -311,7 +312,7 @@ async function withRetry(fn, tries = 3) {
     try {
       return await fn()
     } catch (e) {
-      if (i >= tries) throw e
+      if (i >= tries || e.message === TIMED_OUT) throw e
       await new Promise((r) => setTimeout(r, 700 * i))
     }
   }
@@ -443,7 +444,7 @@ async function loadLatestRuns({ mapId = null, minKey = null, timedOnly = false, 
       data = res.data
       break
     }
-    if (attempt >= 2) throw res.error
+    if (attempt >= 2 || res.error.message === TIMED_OUT) throw res.error
     await new Promise((r) => setTimeout(r, 800 * (attempt + 1)))
   }
   return { runs: data || [], total: data?.[0]?.total ?? (offset === 0 ? 0 : null) }
