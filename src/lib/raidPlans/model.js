@@ -15,6 +15,7 @@
 //   id, title, text,                                       text uses the guide markup, one line per row
 //   pos:   { [tokenId]: { x, y, dir?, via?, debuff?, note?, part?,
 //                         blast?, mark?, wait?, ex? } }   no pos = not on the stage
+//   swarm?: { bugs, burst, r (yards), part?, example? }    a live scene, see swarm.js
 //   zones: [{ id, type, color, label?, spell?, part?, blast?, role?, … }] role = only in that guide
 //                                                          ellipse/rect: x y rx ry rot
 // }                                                        cone: x y r dir spread · line: pts arrow
@@ -29,6 +30,8 @@
 // each guide can show its own people as the example. A `bug` swells and bursts: its countdown
 // runs while people move (`blast.times` bursts in a row), everyone else's starts after the walk.
 // A zone that stands somewhere else than one step earlier slides there.
+// A zone's `fx` { kind, token } plays an ability: 'lock' = `token` gets targeted, then the cone comes;
+// 'wave' = goes out from the caster `token`; 'freeze' = thrown by `token`, freezes who's inside.
 // `note` is the few words shown beside it (why it moves). Angles are degrees, 0 = right, 90 = down.
 
 export const STAGE_W = 1000
@@ -163,6 +166,11 @@ export function planFor(plan, role) {
       if (z.blast) q.blast = { ...z.blast, part: nextShown(Math.min(z.blast.part || z.part || 1, partCount(step))) }
       zones.push(q)
     }
+    if (step.swarm) {
+      const { part, example, ...rest } = step.swarm
+      const ex = example && place(Math.min(example, partCount(step)))
+      step.swarm = { ...rest, part: nextShown(Math.min(part || 1, partCount(step))), ...(ex ? { example: ex.part } : {}) }
+    }
     Object.assign(step, { pos, zones, text: shown.map((n) => lineText(all[n - 1] || '')).join('\n') })
     prev = step
   }
@@ -189,6 +197,12 @@ export function startOf(plan) {
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 const FADE_MS = 500
 const SLIDE_MS = 3000
+// How long each ability animation takes.
+export const FX = {
+  lock: { ms: 3000, name: 'Locks onto a player' },
+  wave: { ms: 1900, name: 'Goes out from the caster' },
+  freeze: { ms: 2500, name: 'Thrown, then freezes' },
+}
 const slides = (a, b) => !!a && b.type !== 'line' && Math.hypot(a.x - b.x, a.y - b.y) > 5
 
 // When everything in a part starts and how long it takes: longer walks take longer, and people
@@ -203,12 +217,13 @@ function schedule(plan, from, step, part) {
     const wait = (b.wait || 0) * 1000
     if (!a) out.set(token.id, { delay: isRaider(token.kind) ? 0 : (n++ % 12) * 45, dur: FADE_MS })
     else if (d > 2) out.set(token.id, { delay: wait || Math.min(n++ * 35, 350), dur: wait ? 850 : clamp(700 + d * 2.6, 850, 1900) })
-    else if (a.dir !== b.dir) out.set(token.id, { delay: 0, dur: 900 })
+    else if (a.dir !== b.dir) out.set(token.id, { delay: wait, dur: 900 })
   }
   for (const z of step.zones) {
     if (zonePart(step, z) !== part) continue
     const a = from?.zones.find((o) => o.id === z.id)
     if (slides(a, z)) out.set(z.id, { delay: 0, dur: SLIDE_MS })
+    else if (!a && z.fx) out.set(z.id, { delay: 0, dur: FX[z.fx.kind].ms, even: true })
   }
   return out
 }
@@ -217,8 +232,9 @@ function schedule(plan, from, step, part) {
 export function clockAt(plan, from, step, part, ms) {
   const plans = schedule(plan, from, step, part)
   return (id) => {
-    const { delay, dur } = plans.get(id) || { delay: 0, dur: FADE_MS }
-    return ease(clamp((ms - delay) / dur, 0, 1))
+    const { delay, dur, even } = plans.get(id) || { delay: 0, dur: FADE_MS }
+    const p = clamp((ms - delay) / dur, 0, 1)
+    return even ? p : ease(p)
   }
 }
 
@@ -254,6 +270,9 @@ export function frameAt(plan, from, to, part = Infinity, t = 1) {
     if (slides(a, zone) && p < 1) {
       const mix = (k) => a[k] + (zone[k] - a[k]) * p
       zones.push({ zone: { ...zone, x: mix('x'), y: mix('y'), ...(zone.type === 'cone' ? {} : { rx: mix('rx'), ry: mix('ry') }) }, op: 1 })
+    } else if (zone.fx && !a) {
+      // Plays its own animation: `p` is how far, `now` whether this is its line.
+      if (p > 0) zones.push({ zone, op: 1, p, now: zonePart(to, zone) === part })
     } else if (a || p > 0) zones.push({ zone, op: a ? 1 : p })
   }
   const gone = 1 - progress(1, part, now(''))
@@ -281,6 +300,15 @@ export function pathsBetween(plan, from, to, part = null) {
   return out
 }
 
+// Is this spot inside a round zone or a cone?
+export function covers(z, p, r = z.r) {
+  if (z.type === 'cone') {
+    const off = Math.abs(((((Math.atan2(p.y - z.y, p.x - z.x) * 180) / Math.PI - z.dir) % 360) + 540) % 360 - 180)
+    return off <= z.spread / 2 && Math.hypot(p.x - z.x, p.y - z.y) <= r
+  }
+  return z.type === 'ellipse' && Math.hypot((p.x - z.x) / z.rx, (p.y - z.y) / z.ry) <= 1
+}
+
 // Who a part is about, so the rest can go dark: the circles that move or were picked for it,
 // else the roles its line names, else (first line) whoever just got a debuff, else in a role's
 // own guide that role. null = everyone.
@@ -297,8 +325,10 @@ export function focusOf(plan, from, to, part, role = null) {
   const moves = new Set(pathsBetween(plan, from, to, part).map((p) => p.token.id))
   const got = (tk) => to.pos[tk.id].debuff && to.pos[tk.id].debuff.spell !== from?.pos[tk.id]?.debuff?.spell
   const has = (tk) => to.pos[tk.id].debuff && line.includes(`{s:${to.pos[tk.id].debuff.spell}`)
+  const fx = to.zones.filter((z) => z.fx && zonePart(to, z) === part && !from?.zones.some((o) => o.id === z.id))
+  const played = (tk) => fx.some((z) => z.fx.token === tk.id || (z.fx.kind !== 'lock' && to.pos[tk.id].debuff && covers(z, to.pos[tk.id])))
   const main =
-    ids((tk) => moves.has(tk.id) || appears(tk) || (to.pos[tk.id].picked && to.pos[tk.id].part === part) || to.pos[tk.id].blast?.part === part) ||
+    ids((tk) => moves.has(tk.id) || appears(tk) || played(tk) || (to.pos[tk.id].picked && to.pos[tk.id].part === part) || to.pos[tk.id].blast?.part === part) ||
     ids((tk) => line.includes(`{r:${tk.kind}}`) || (line.includes('{r:dps}') && isDps(tk.kind))) ||
     (part === 1 && (ids((tk) => got(tk) && has(tk)) || ids(got))) ||
     (role && ids((tk) => tk.kind === role))
@@ -345,6 +375,8 @@ export function partTime(plan, from, step, part) {
   let move = blasts.length ? 250 : FADE_MS
   for (const { delay, dur } of schedule(plan, from, step, part).values()) move = Math.max(move, delay + dur)
   const total = Math.max(move, ...blasts.map((b) => (b.live ? 0 : move) + b.count * COUNT_MS + b.times * BOOM_MS))
+  // A live scene goes on by itself; this is how long a line should stay.
+  if (step.swarm) return { move, total: Math.max(total, step.swarm.example === part ? 9000 : 4000) }
   return { move, total }
 }
 
@@ -379,7 +411,7 @@ export function setText(step, text) {
   let same = 0
   while (same < Math.min(old.length, now.length) && old.at(-1 - same) === now.at(-1 - same)) same++
   const all = [...Object.values(step.pos), ...step.zones]
-  for (const o of [...all, ...all.map((a) => a.blast || {})]) if (o.part > old.length - same) o.part = Math.max(1, o.part + by)
+  for (const o of [...all, ...all.map((a) => a.blast || {}), step.swarm || {}]) if (o.part > old.length - same) o.part = Math.max(1, o.part + by)
 }
 
 // ───────────── editing (each returns a new plan) ─────────────
@@ -414,6 +446,7 @@ function cleanZone(z) {
   if (z.part) base.part = cleanPart(z.part)
   if (z.blast) base.blast = cleanBlast(z.blast)
   if (KINDS[z.role]) base.role = z.role
+  if (FX[z.fx?.kind] && z.type !== 'line' && z.type !== 'rect') base.fx = { kind: z.fx.kind, token: str(z.fx.token, 40) }
   if (z.type === 'line') {
     const pts = (Array.isArray(z.pts) ? z.pts : []).slice(0, 30).map((p) => point(p))
     return pts.length < 2 ? null : { ...base, pts, arrow: !!z.arrow }
@@ -424,6 +457,14 @@ function cleanZone(z) {
     return { ...base, ...point(z), rx: num(z.rx, 6, 800, 40), ry: num(z.ry, 6, 800, 40), rot: num(z.rot, -720, 720, 0) }
   return null
 }
+
+const cleanSwarm = (w) => ({
+  bugs: Math.round(num(w.bugs, 0, 40, 21)),
+  burst: Math.round(num(w.burst, 0, 12, 7)),
+  r: num(w.r, 1, 30, BLAST.r),
+  ...(w.part ? { part: cleanPart(w.part) } : {}),
+  ...(w.example ? { example: cleanPart(w.example) } : {}),
+})
 
 function cleanPos(q) {
   const p = point(q)
@@ -475,6 +516,7 @@ export function normalizePlan(raw) {
           title: str(s.title, 120),
           text: str(s.text, 3000),
           pos,
+          ...(s.swarm && typeof s.swarm === 'object' ? { swarm: cleanSwarm(s.swarm) } : {}),
           zones: (Array.isArray(s.zones) ? s.zones : []).filter(Boolean).slice(0, 80).map(cleanZone).filter(Boolean),
         }
       }),

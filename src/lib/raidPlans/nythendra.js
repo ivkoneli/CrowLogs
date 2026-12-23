@@ -89,8 +89,8 @@ const closer = (id) => ({ x: MARK.x + (around[id].x - MARK.x) * 0.8, y: MARK.y +
 const outside = { r7: { x: 678, y: 590, via: { x: 760, y: 500 } }, r8: { x: 600, y: 645, via: { x: 735, y: 610 } } }
 const SHOCK = { x: 330, y: 478 }
 
-// Sleep phase. Positions worked out so nobody stands in the way of a puddle sliding to her
-// (OFF_PATH), and after each wave everyone is out of all seven circles (8 yards).
+// Sleep phase: nobody stands in the way of a puddle sliding to her. After that it's a live
+// scene (`swarm`), everyone moves by themselves.
 const xy = (o) => Object.fromEntries(Object.entries(o).map(([id, [x, y]]) => [id, { x, y }]))
 const OFF_PATH = xy({
   r1: [293, 490], r2: [317, 314], r3: [419, 197], r4: [469, 109], r5: [556, 111],
@@ -98,53 +98,6 @@ const OFF_PATH = xy({
   h3: [627, 161], h4: [723, 403], war: [403, 334], m1: [450, 220], m2: [486, 225],
   m3: [515, 204], m4: [541, 231], m5: [610, 338], t1: [424, 412], t2: [572, 371],
 })
-const WAVE_1 = xy({
-  r1: [263, 496], r2: [253, 329], r3: [384, 205], r4: [447, 88], r5: [543, 93],
-  r6: [588, 381], r7: [703, 302], r8: [733, 513], h1: [278, 418], h2: [373, 162],
-  h3: [636, 202], h4: [770, 366], war: [431, 356], m1: [424, 274], m2: [511, 114],
-  m3: [569, 204], m4: [558, 155], m5: [554, 383], t1: [415, 435], t2: [572, 413],
-})
-const WAVE_2 = xy({
-  r1: [249, 516], r2: [206, 318], r3: [408, 205], r4: [426, 131], r5: [581, 63],
-  r6: [572, 311], r7: [729, 290], r8: [757, 508], h1: [296, 456], h2: [414, 171],
-  h3: [665, 209], h4: [736, 388], war: [401, 318], m1: [388, 255], m2: [490, 157],
-  m3: [558, 251], m4: [509, 216], m5: [575, 477], t1: [397, 473], t2: [542, 451],
-})
-const WAVE_3 = xy({
-  r1: [249, 537], r2: [282, 282], r3: [365, 184], r4: [399, 101], r5: [605, 68],
-  r6: [583, 275], r7: [725, 308], r8: [783, 480], h1: [268, 431], h2: [400, 160],
-  h3: [644, 212], h4: [743, 359], war: [422, 334], m1: [350, 273], m2: [438, 91],
-  m3: [585, 239], m4: [532, 235], m5: [602, 494], t1: [399, 433], t2: [557, 415],
-})
-const BUGS = [
-  [[346, 322], [638, 110], [476, 199], [683, 393], [824, 444], [609, 289], [574, 567]],
-  [[487, 62], [584, 163], [450, 397], [615, 394], [286, 364], [320, 170], [491, 630]],
-  [[437, 244], [491, 538], [517, 143], [788, 239], [233, 188], [215, 347], [701, 440]],
-]
-BUGS.forEach((wave, w) => wave.forEach((_, i) => tokens.push({ id: `bug${w + 1}${i + 1}`, kind: 'bug', label: '' })))
-// The bugs still alive in wave `n`; that wave's seven swell on `part`.
-const bugs = (n, part) =>
-  Object.fromEntries(
-    BUGS.flatMap((wave, w) =>
-      w + 1 < n ? [] : wave.map(([x, y], i) => [`bug${w + 1}${i + 1}`, { x, y, part: 1, ...(w + 1 === n ? { blast: { r: 8, count: 4, times: 3, part } } : {}) }]),
-    ),
-  )
-
-// The right / wrong example in wave 2. Every guide shows its own people: [guides, does it right,
-// does it wrong]. The late one starts too late and is still inside the circle when it bursts.
-const EXAMPLES = [
-  [['all', 'ranged'], 'r5', 'r4'],
-  [['melee'], 'm3', 'm4'],
-  [['healer'], 'h1', 'h2'],
-  [['tank'], 't1', 't2'],
-]
-const late = (id) => {
-  const from = WAVE_1[id]
-  const [bx, by] = BUGS[1].reduce((a, b) => (Math.hypot(b[0] - from.x, b[1] - from.y) < Math.hypot(a[0] - from.x, a[1] - from.y) ? b : a))
-  const to = WAVE_2[id]
-  const len = Math.hypot(to.x - bx, to.y - by)
-  return { x: bx + ((to.x - bx) / len) * 58, y: by + ((to.y - by) / len) * 58 }
-}
 // The same positions, moving with line `part`.
 const parts = (where, part) => Object.fromEntries(Object.entries(where).map(([id, p]) => [id, { ...p, part }]))
 // Which way each group of puddles goes when she pulls them in.
@@ -152,13 +105,6 @@ const PULL = [[752, 192], [238, 172], [430, 632], [620, 638]].map(([x, y], i) =>
   const end = { x: BOSS.x + (x - BOSS.x) * 0.28, y: BOSS.y + (y - BOSS.y) * 0.28 }
   return { id: `pull${i}`, type: 'line', arrow: true, color: '#a3e635', pts: [{ x, y }, end] }
 })
-const examples = Object.fromEntries(
-  EXAMPLES.flatMap(([guides, good, bad]) => [
-    [good, { ...WAVE_2[good], ex: { ...WAVE_2[good], in: guides, mark: 'good', note: 'Leaves right away' } }],
-    [bad, { ...WAVE_2[bad], ex: { ...late(bad), in: guides, mark: 'bad', wait: 1.6, note: 'Finishes a cast: too late' } }],
-  ]),
-)
-
 // Each text line plays on its own, so a line is about one group: whoever has the debuff
 // first, then melee, ranged and healers, tanks. Circles follow the line tagged with their role
 // unless `part` says otherwise. {for:…} and {only:…} decide whose guide shows a line.
@@ -218,10 +164,10 @@ const phases = [
         title: 'Tank comes back, then Infested Breath',
         text:
           '{for:all} {r:tank} It leaves puddles down there. The tank goes back to the boss.\n' +
-          '{for:all} She turns and aims {s:infestedBreath} at a **random player who isn\'t a tank**.\n' +
+          '{for:all} {s:infestedBreath} locks onto a **random player who isn\'t a tank**. She turns to them and breathes.\n' +
           '{for:melee,ranged,healer} In the cone? Step out to the nearest side. Every hit gives you {s:infested} stacks.',
         pos: at({
-          boss: { dir: 217, part: 2 },
+          boss: { dir: 217, part: 2, wait: 0.9 },
           t1: { part: 1, note: 'Back to the boss' },
           t2: { part: 1 },
           m1: { x: 437, y: 220, part: 3 },
@@ -236,7 +182,7 @@ const phases = [
           { ...blueZone, label: undefined },
           ...early,
           ...tankPuddles,
-          { id: 'cone', type: 'cone', ...BOSS, r: 335, dir: 217, spread: 26, color: spellColor('infestedBreath'), spell: 'infestedBreath', part: 2 },
+          { id: 'cone', type: 'cone', ...BOSS, r: 335, dir: 217, spread: 26, color: spellColor('infestedBreath'), spell: 'infestedBreath', part: 2, fx: { kind: 'lock', token: 'r3' } },
         ],
       },
       {
@@ -282,7 +228,7 @@ const phases = [
           ...breathGround,
           mcZone,
           ...lateRot.map((z) => ({ ...z, part: 3 })),
-          { id: 'wave', type: 'cone', ...SHOCK, r: 285, dir: 0, spread: 58, color: classColor('Warrior'), spell: 'shockwave', part: 1 },
+          { id: 'wave', type: 'cone', ...SHOCK, r: 285, dir: 0, spread: 58, color: classColor('Warrior'), spell: 'shockwave', part: 1, fx: { kind: 'wave', token: 'war' } },
         ],
       },
       {
@@ -307,7 +253,7 @@ const phases = [
           ...breathGround,
           ...lateRot,
           mcZone,
-          { id: 'frost', type: 'ellipse', ...MARK, rx: 66, ry: 66, color: '#7dd3fc', part: 2 },
+          { id: 'frost', type: 'ellipse', ...MARK, rx: 66, ry: 66, color: '#7dd3fc', spell: 'ringOfFrost', part: 2, fx: { kind: 'freeze', token: 'r4' } },
         ],
       },
       {
@@ -348,6 +294,7 @@ const phases = [
         title: 'The puddles slide in',
         text: '{for:all} They all slide to her and disappear. Let them pass, don\'t cross in front of one.',
         pos: at(OFF_PATH),
+        swarm: { bugs: 0, burst: 0 },
         zones: beforeSleep.map((z) => ({ ...z, x: BOSS.x, y: BOSS.y, rx: 8, ry: 8, label: undefined, spell: undefined, part: 1 })),
       },
       {
@@ -356,21 +303,24 @@ const phases = [
         text:
           '{for:all} Bugs crawl out **all around the room**. You can\'t kill them.\n' +
           '{for:all} Several swell at once. The red circle is how far they reach (**8 yards**): get out before the countdown ends. Each one bursts **3 times**, so don\'t walk back in.',
-        pos: at({ ...parts(WAVE_1, 2), ...bugs(1, 2) }),
+        pos: at(OFF_PATH),
+        swarm: { bugs: 21, burst: 7, r: 8, part: 2 },
         zones: [],
       },
       {
         id: 'example',
         title: 'In time, and too late',
-        text: '{for:all} The next ones swell. One player leaves right away and is fine. The other finishes a cast first, starts too late and **gets hit**.',
-        pos: at({ ...WAVE_2, ...examples, ...bugs(2, 1) }),
+        text: '{for:all} Watch these two. One leaves right away and is fine. The other finishes a cast first, starts too late and **gets hit**.',
+        pos: at(OFF_PATH),
+        swarm: { bugs: 21, burst: 7, r: 8, example: 1 },
         zones: [],
       },
       {
         id: 'last',
         title: 'Keep moving until she wakes up',
-        text: '{for:all} And again. Every hit adds {s:infested} stacks, so **survival comes first** and damage second. Use your defensives here.',
-        pos: at({ ...WAVE_3, ...bugs(3, 1) }),
+        text: '{for:all} Never stand still for long. Every hit adds {s:infested} stacks, so **survival comes first** and damage second. Use your defensives here.',
+        pos: at(OFF_PATH),
+        swarm: { bugs: 21, burst: 7, r: 8 },
         zones: [],
       },
       {

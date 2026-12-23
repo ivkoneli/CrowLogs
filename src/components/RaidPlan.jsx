@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import RaidStage from './RaidStage.jsx'
 import { KINDS, blankPlan, blastsAt, clockAt, flatSteps, focusOf, frameAt, lines, litZones, partCount, partTime, pathsBetween, planFor, startOf } from '../lib/raidPlans/model.js'
+import { createSwarm, swarmConfig } from '../lib/raidPlans/swarm.js'
 import { loadPlan, readDraft, shippedPlan } from '../lib/raidPlans/index.js'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
 import { ROLE_INFO, hasMap } from '../lib/raidGuides.js'
@@ -65,22 +66,46 @@ function PlanPlayer({ guide, plan: source, role, roles, setRole, renderText, onC
   const [ms, setMs] = useState(() => (reducedMotion() ? Infinity : 0)) // since the part began; Infinity = finished
   const [playing, setPlaying] = useState(true)
   const [hint, setHint] = useState(true)
+  // A live scene keeps its own clock, and goes on while the text changes or waits.
+  const sim = useRef(null)
+  const [live, setLive] = useState(null)
+  const [frozen, setFrozen] = useState(false)
   const [showPaths, setShowPaths] = useState(true)
   const [showMap, setShowMap] = useState(false)
   const phone = useMediaQuery('(max-width: 640px)')
   const cur = Math.min(at.i, steps.length - 1)
   const last = steps.length - 1
   const { step } = steps[cur]
-  const prev = cur > 0 ? steps[cur - 1].step : start
+  const prev = at.from || (cur > 0 ? steps[cur - 1].step : start)
   const parts = partCount(step)
   const part = Math.min(at.k, parts)
+  // Walking on from a live scene, its bugs are still there to fade out.
+  const shown = useMemo(() => (at.from ? { ...plan, tokens: [...plan.tokens, ...at.from.tokens] } : plan), [plan, at.from])
   const { total } = partTime(plan, prev, step, part)
   const atEnd = cur === last && part === parts
   const line = lines(step)[part - 1] || ''
 
+  // Starts a live scene; arriving in the middle of one, it has been going for a while.
+  const enter = (i, k) => {
+    let first = i
+    while (steps[first - 1]?.step.swarm) first--
+    sim.current = createSwarm(plan, first > 0 ? steps[first - 1].step : start, steps[first].step)
+    if (i > first || k > 1 || reducedMotion()) sim.current.run(7000, swarmConfig(steps[i].step, k, role))
+    setLive(sim.current.view())
+  }
   const go = (i, k, still = reducedMotion()) => {
+    const to = steps[i].step
+    let from = i === cur ? at.from : undefined
+    if (to.swarm) {
+      if (!sim.current || !step.swarm) enter(i, k)
+    } else {
+      if (sim.current && i === cur + 1) from = sim.current.snapshot()
+      sim.current = null
+      setLive(null)
+    }
+    setFrozen(false)
     setMs(still ? Infinity : 0)
-    setAt({ i, k, still })
+    setAt({ i, k, still, from })
   }
   const next = () => (part < parts ? go(cur, part + 1) : cur < last && go(cur + 1, 1))
   const back = () => (part > 1 ? go(cur, part - 1, true) : cur > 0 && go(cur - 1, partCount(steps[cur - 1].step), true))
@@ -101,6 +126,30 @@ function PlanPlayer({ guide, plan: source, role, roles, setRole, renderText, onC
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [at, busy])
+
+  const isLive = !!step.swarm
+  const config = useRef(null)
+  config.current = isLive ? swarmConfig(step, part, role) : null
+  useEffect(() => {
+    if (!isLive || frozen || reducedMotion()) return
+    let raf
+    let last
+    const tick = (now) => {
+      // A slow frame or a hidden tab doesn't make it jump.
+      sim.current?.run(Math.min(50, now - (last ?? now)), config.current)
+      last = now
+      if (sim.current) setLive(sim.current.view())
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [isLive, frozen])
+  // A plan that opens with a live scene.
+  const enterRef = useRef(enter)
+  enterRef.current = enter
+  useEffect(() => {
+    if (isLive && !sim.current) enterRef.current(cur, part)
+  }, [isLive, cur, part])
 
   useEffect(() => {
     if (!playing) return
@@ -127,6 +176,7 @@ function PlanPlayer({ guide, plan: source, role, roles, setRole, renderText, onC
   const toggle = () => {
     setHint(false)
     if (!playing && atEnd) go(0, 1)
+    setFrozen(playing)
     setPlaying(!playing)
   }
   const keys = useRef(null)
@@ -146,8 +196,10 @@ function PlanPlayer({ guide, plan: source, role, roles, setRole, renderText, onC
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const frame = frameAt(plan, prev, step, part, clockAt(plan, prev, step, part, ms))
-  const blasts = blastsAt(plan, prev, step, part, ms)
+  const still = frameAt(shown, prev, step, part, clockAt(shown, prev, step, part, ms))
+  const now = isLive ? live : null
+  const frame = now ? { ...still, tokens: now.tokens } : still
+  const blasts = now ? now.blasts : blastsAt(shown, prev, step, part, ms)
   const named = [...line.matchAll(/\{c:([^}|]+)/g)].map((m) => m[1])
   const done = ms === Infinity
 
@@ -185,8 +237,8 @@ function PlanPlayer({ guide, plan: source, role, roles, setRole, renderText, onC
           arena={plan.arena}
           slug={guide.slug}
           frame={frame}
-          paths={showPaths ? pathsBetween(plan, prev, step, part).filter((p) => !p.a.enter) : []}
-          focus={focusOf(plan, prev, step, part, role)}
+          paths={!showPaths ? [] : now ? now.paths : pathsBetween(shown, prev, step, part).filter((p) => !p.a.enter)}
+          focus={now ? now.focus : focusOf(shown, prev, step, part, role)}
           lit={litZones(prev, step, part)}
           blasts={blasts}
           named={named}

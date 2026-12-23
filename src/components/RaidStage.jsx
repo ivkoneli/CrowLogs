@@ -1,7 +1,7 @@
 import { forwardRef, useId } from 'react'
 import { SPELLS, mapUrl, portraitUrl, spellIconUrl } from '../lib/raidGuides.js'
 import { classColor } from '../lib/classes.js'
-import { DEFAULT_MAP, KINDS, STAGE_H, STAGE_W, clamp, isRaider } from '../lib/raidPlans/model.js'
+import { DEFAULT_MAP, KINDS, STAGE_H, STAGE_W, clamp, covers, isRaider } from '../lib/raidPlans/model.js'
 
 const rad = (deg) => (deg * Math.PI) / 180
 
@@ -68,15 +68,15 @@ function ZoneTag({ z }) {
 }
 
 // An insect: small while it crawls, fatter and redder the closer it is to bursting.
-function Bug({ x, y, op, swell, selected, part, id }) {
+function Bug({ x, y, dir, op, swell, selected, part, id }) {
   const k = 1 + swell * 0.9
   return (
     <g className={`rp-token rp-bug ${swell ? 'swollen' : ''}`} transform={`translate(${x} ${y})`} opacity={op} data-token={id}>
       <title>Bug</title>
       <circle className="rp-bug-hit" r="14" />
       {selected && <circle className="rp-sel" r="17" />}
-      <g transform={`scale(${k})`}>
-        <path className="legs" d="M -8 -6 L 8 6 M -8 6 L 8 -6 M -9 0 L 9 0" />
+      <g transform={`rotate(${dir == null ? 0 : dir + 90}) scale(${k})`}>
+        <path className={`legs ${dir != null && !swell ? 'crawl' : ''}`} d="M -8 -6 L 8 6 M -8 6 L 8 -6 M -9 0 L 9 0" />
         <ellipse className="shell" rx="4.6" ry="6.6" />
         <circle className="head" cy="-7" r="2.6" />
       </g>
@@ -187,6 +187,143 @@ function Note({ f, crop }) {
   )
 }
 
+// ───────────── abilities ─────────────
+// `p` 0…1 is how far the animation is; seg() is one stretch of it.
+const seg = (p, a, b) => clamp((p - a) / (b - a), 0, 1)
+const out = (t) => 1 - (1 - t) ** 3
+const pop = (t) => (t < 0.6 ? out(t / 0.6) * 1.25 : 1.25 - 0.25 * ((t - 0.6) / 0.4))
+const mixTo = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
+const spot = (frame, id) => frame.tokens.find((f) => f.token.id === id)
+
+function SpellIcon({ spell, x, y, size = 34, k = 1, op = 1 }) {
+  const s = SPELLS[spell]
+  if (!s || k <= 0 || op <= 0) return null
+  return (
+    <g className="rp-cast" transform={`translate(${x} ${y}) scale(${k})`} opacity={op}>
+      <image href={spellIconUrl(s.icon)} x={-size / 2} y={-size / 2} width={size} height={size} />
+      <rect x={-size / 2} y={-size / 2} width={size} height={size} rx="4" />
+    </g>
+  )
+}
+
+// The part of an ability on the floor: the cone or circle itself, growing to its real size.
+function FxFloor({ z, p, frame }) {
+  const { kind, token } = z.fx
+  const who = spot(frame, token)
+  if (kind === 'lock') {
+    const grow = out(seg(p, 0.64, 0.9))
+    const aim = seg(p, 0.3, 0.6)
+    const end = who && mixTo(z, who, aim)
+    return (
+      <>
+        {end && aim > 0 && grow < 1 && <path className="rp-aim" d={`M ${z.x} ${z.y} L ${end.x} ${end.y}`} stroke={z.color} opacity={1 - grow} />}
+        {grow > 0 && <ZoneShape z={{ ...z, r: Math.max(1, z.r * grow) }} />}
+      </>
+    )
+  }
+  if (kind === 'wave') {
+    const go = seg(p, 0.35, 0.8)
+    if (!go) return null
+    const arc = (r) => {
+      const at = (d) => `${z.x + r * Math.cos(rad(d))} ${z.y + r * Math.sin(rad(d))}`
+      return `M ${at(z.dir - z.spread / 2)} A ${r} ${r} 0 0 1 ${at(z.dir + z.spread / 2)}`
+    }
+    return (
+      <>
+        <ZoneShape z={{ ...z, r: Math.max(1, z.r * go) }} />
+        {[1, 0.84, 0.68].map((k, i) => (
+          <path key={k} className="rp-wavefront" d={arc(Math.max(1, z.r * go * k))} stroke={z.color} strokeWidth={9 - i * 2.5} opacity={(1 - seg(p, 0.8, 1)) * (1 - i * 0.25)} />
+        ))}
+      </>
+    )
+  }
+  const land = seg(p, 0.42, 0.62)
+  if (!land) return null
+  const k = pop(land)
+  const frozen = seg(p, 0.68, 0.8)
+  return (
+    <>
+      <ZoneShape z={{ ...z, rx: z.rx * k, ry: z.ry * k }} />
+      <g transform={`translate(${z.x} ${z.y})`} className="rp-frost">
+        {Array.from({ length: 16 }, (_, i) => {
+          const a = (i / 16) * Math.PI * 2
+          const [c, s] = [Math.cos(a), Math.sin(a)]
+          const long = (i % 2 ? 9 : 15) * (0.5 + frozen * 0.5)
+          return <path key={i} d={`M ${c * z.rx * k - s * 4} ${s * z.ry * k + c * 4} L ${c * (z.rx * k + long)} ${s * (z.ry * k + long)} L ${c * z.rx * k + s * 4} ${s * z.ry * k - c * 4} Z`} />
+        })}
+        {frozen > 0 && p < 1 && <ellipse className="flash" rx={z.rx * (0.4 + 0.9 * out(seg(p, 0.68, 0.95)))} ry={z.ry * (0.4 + 0.9 * out(seg(p, 0.68, 0.95)))} opacity={1 - seg(p, 0.68, 0.95)} />}
+      </g>
+    </>
+  )
+}
+
+// The part above the circles: the spell's icon on its way, the target marker, who's stunned.
+function FxAbove({ z, p, frame }) {
+  const { kind, token } = z.fx
+  const who = spot(frame, token)
+  if (kind === 'lock') {
+    if (!who) return null
+    const near = out(seg(p, 0, 0.24))
+    const r = who.token.size + 9
+    return (
+      <g transform={`translate(${who.x} ${who.y})`} opacity={near}>
+        <g className="rp-target" transform={`rotate(${(1 - near) * 200}) scale(${1 + (1 - near) * 3.5})`}>
+          <circle r={r} />
+          {[0, 90, 180, 270].map((d) => (
+            <path key={d} d={`M ${r - 6} 0 L ${r + 9} 0`} transform={`rotate(${d})`} />
+          ))}
+        </g>
+        <SpellIcon spell={z.spell} x={0} y={-r - 27} k={pop(seg(p, 0.14, 0.32))} />
+        {p > 0.24 && (
+          <text className="rp-target-text" y={r + 22} textAnchor="middle">
+            {p < 0.64 ? 'Locked on' : 'Get out!'}
+          </text>
+        )}
+      </g>
+    )
+  }
+  const inside = frame.tokens.filter((f) => f.debuff && f.token.id !== token && isRaider(f.token.kind))
+  if (kind === 'wave') {
+    const go = seg(p, 0.35, 0.8)
+    const at = go > 0 ? mixTo(z, zoneAnchor(z), Math.min(1, go / 0.62)) : who && { x: who.x, y: who.y - who.token.size - 26 }
+    return (
+      <>
+        {who && p < 0.4 && <circle className="rp-casting" cx={who.x} cy={who.y} r={who.token.size + 8 + 10 * seg(p, 0, 0.35)} opacity={1 - seg(p, 0.3, 0.4)} stroke={z.color} />}
+        {at && <SpellIcon spell={z.spell} {...at} size={40} k={pop(seg(p, 0, 0.18))} op={1 - seg(p, 0.75, 0.95)} />}
+        {inside.map((f) => go > 0 && covers(z, f, z.r * go) && <Stars key={f.token.id} f={f} />)}
+      </>
+    )
+  }
+  const fly = seg(p, 0.2, 0.44)
+  const from = who && { x: who.x, y: who.y - who.token.size - 26 }
+  const top = { x: z.x, y: z.y - z.ry - 30 }
+  const at = from && fly < 1 ? mixTo(from, z, fly) : mixTo(z, top, out(seg(p, 0.44, 0.62)))
+  return (
+    <>
+      {who && p < 0.25 && <circle className="rp-casting" cx={who.x} cy={who.y} r={who.token.size + 8 + 10 * seg(p, 0, 0.2)} opacity={1 - seg(p, 0.18, 0.25)} stroke={z.color} />}
+      <SpellIcon spell={z.spell} x={at.x} y={at.y - (fly < 1 ? Math.sin(fly * Math.PI) * 45 : 0)} size={40} k={pop(seg(p, 0, 0.16))} />
+      {p > 0.68 && inside.map((f) => covers(z, f) && <Ice key={f.token.id} f={f} k={pop(seg(p, 0.68, 0.8))} />)}
+    </>
+  )
+}
+
+const STAR = 'M 0 -5 L 1.4 -1.6 L 5 -1.5 L 2.2 0.8 L 3.1 4.3 L 0 2.3 L -3.1 4.3 L -2.2 0.8 L -5 -1.5 L -1.4 -1.6 Z'
+const Stars = ({ f }) => (
+  <g transform={`translate(${f.x} ${f.y}) scale(1 0.55)`}>
+    <g className="rp-stars">
+      {[0, 120, 240].map((d) => (
+        <path key={d} d={STAR} transform={`rotate(${d}) translate(0 ${-f.token.size - 4}) scale(1.3)`} />
+      ))}
+    </g>
+  </g>
+)
+const Ice = ({ f, k }) => (
+  <g className="rp-ice" transform={`translate(${f.x} ${f.y}) scale(${k})`}>
+    <path className="block" d="M 0 -21 L 18 -10 L 18 11 L 0 21 L -18 11 L -18 -10 Z" />
+    <path d="M 0 -13 L 0 13 M -11 -6.5 L 11 6.5 M 11 -6.5 L -11 6.5" />
+  </g>
+)
+
 // A countdown over someone's head (or on a zone), then a fast ring out to its real reach.
 function Blast({ b }) {
   const done = b.boom >= 1
@@ -274,7 +411,7 @@ const RaidStage = forwardRef(function RaidStage(
         (f) =>
           inFocus(f) === front &&
           (f.token.kind === 'bug' ? (
-            <Bug key={f.token.id} id={f.token.id} x={f.x} y={f.y} op={f.op} swell={swell.get(f.token.id) || 0} selected={selection?.has(f.token.id)} part={parts?.get(f.token.id)} />
+            <Bug key={f.token.id} id={f.token.id} x={f.x} y={f.y} dir={f.dir} op={f.op} swell={swell.get(f.token.id) || 0} selected={selection?.has(f.token.id)} part={parts?.get(f.token.id)} />
           ) : (
             <Token
               key={f.token.id}
@@ -292,12 +429,18 @@ const RaidStage = forwardRef(function RaidStage(
       )}
     </g>
   )
-  const drawZone = ({ zone, op }) => (
+  const drawZone = ({ zone, op, p, now }) =>
+    zone.fx && now ? (
+      <g key={zone.id} className="rp-zone" data-zone={zone.id}>
+        <FxFloor z={zone} p={p} frame={frame} />
+      </g>
+    ) : (
+    
     <g key={zone.id} className="rp-zone" data-zone={zone.id} opacity={op}>
       <ZoneShape z={zone} selected={selection?.has(zone.id)} />
-      <ZoneTag z={zone} />
+      <ZoneTag z={zone.fx?.kind === 'freeze' ? { ...zone, spell: undefined } : zone} />
     </g>
-  )
+    )
   return (
     <svg ref={ref} className={`rp-stage ${showMap ? 'with-map' : ''} ${className}`} viewBox={viewBox} role="img" aria-label={label} {...rest}>
       {showMap && (
@@ -328,6 +471,7 @@ const RaidStage = forwardRef(function RaidStage(
       ))}
       {layer(true)}
       {blasts?.blasts.map((b) => b.boom === 0 && <Blast key={b.id} b={{ ...b, rx: 0, ry: 0, yards: 0 }} />)}
+      {frame.zones.map((z) => z.zone.fx && z.now && <FxAbove key={z.zone.id} z={z.zone} p={z.p} frame={frame} />)}
       {frame.tokens.map((f) => f.note && inFocus(f) && !isDim(f.token.kind, filter) && <Note key={f.token.id} f={f} crop={cut} />)}
       {children}
     </svg>

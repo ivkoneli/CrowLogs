@@ -646,6 +646,99 @@ section.rg-card.rp-full {
   stroke: #fff;
 }
 
+.rp-bug .crawl {
+  animation: rp-crawl 0.18s steps(2, jump-none) infinite alternate;
+}
+@keyframes rp-crawl {
+  from {
+    transform: skewY(-13deg);
+  }
+  to {
+    transform: skewY(13deg);
+  }
+}
+
+/* abilities */
+.rp-cast rect {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+}
+.rp-cast,
+.rp-target,
+.rp-stars,
+.rp-ice,
+.rp-frost {
+  pointer-events: none;
+}
+.rp-target circle,
+.rp-target path {
+  fill: none;
+  stroke: #ff4d4d;
+  stroke-width: 3.5;
+}
+.rp-target circle {
+  stroke-dasharray: 9 5;
+}
+.rp-target-text {
+  fill: #ff8080;
+  stroke: #0b0815;
+  stroke-width: 4;
+  paint-order: stroke;
+  font-size: 15px;
+  font-weight: 800;
+}
+.rp-aim {
+  fill: none;
+  stroke-width: 4;
+  stroke-dasharray: 10 7;
+}
+.rp-wavefront {
+  fill: none;
+  stroke-linecap: round;
+}
+.rp-casting {
+  fill: none;
+  stroke-width: 4;
+}
+.rp-frost path {
+  fill: #bae6fd;
+}
+.rp-frost .flash {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 5;
+}
+.rp-stars path {
+  fill: #fde047;
+  stroke: #0b0815;
+  stroke-width: 0.8;
+}
+.rp-stars {
+  animation: rp-turn 1.5s linear infinite;
+}
+@keyframes rp-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.rp-ice .block {
+  fill: rgba(186, 230, 253, 0.42);
+  stroke: #e0f2fe;
+  stroke-width: 2;
+}
+.rp-ice path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rp-bug .crawl,
+  .rp-stars {
+    animation: none;
+  }
+}
+
 /* before it plays: the arena and one big play button */
 .rp-poster {
   position: relative;

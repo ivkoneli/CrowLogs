@@ -5,6 +5,7 @@ import { SPELLS, drawingUrl, guideSpells, hasMap } from '../lib/raidGuides.js'
 import {
   BLAST,
   DEFAULT_MAP,
+  FX,
   KINDS,
   MOMENT,
   MIN_PATH,
@@ -35,6 +36,7 @@ import {
   setText,
   spellColor,
 } from '../lib/raidPlans/model.js'
+import { createSwarm, swarmConfig } from '../lib/raidPlans/swarm.js'
 import { readDraft, savePlan, shippedPlan, writeDraft } from '../lib/raidPlans/index.js'
 
 const ZONES = {
@@ -610,21 +612,32 @@ export default function RaidPlanEditor({ guide, initial, isSaved, loadError, ren
     if (!playing) return
     let raf
     const times = Array.from({ length: partCount(pStep) }, (_, i) => partTime(played, pPrev, pStep, i + 1).total + 800)
+    const sim = pStep.swarm && createSwarm(played, pPrev, pStep)
+    // Not the first live step in a row: it has been going for a while.
+    if (sim && pPrev?.swarm) sim.run(5000, swarmConfig(pStep, 1, as || null))
     const t0 = performance.now()
+    let last = t0
     const tick = (now) => {
       let ms = Math.max(0, now - t0)
       let i = 0
       while (i < times.length && ms >= times[i]) ms -= times[i++]
       if (i === times.length) return setPreview(null)
-      setPreview({ part: i + 1, ms })
+      sim?.run(clamp(now - last, 0, 50), swarmConfig(pStep, i + 1, as || null))
+      last = now
+      // Not if it was stopped since the last frame.
+      const view = sim?.view()
+      const part = i + 1
+      setPreview((p) => p && { part, ms, live: view })
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [playing, played, pStep, pPrev])
+  }, [playing, played, pStep, pPrev, as])
 
-  const frame = preview ? frameAt(played, pPrev, pStep, preview.part, clockAt(played, pPrev, pStep, preview.part, preview.ms)) : frameAt(plan, null, step)
-  const moving = preview ? pathsBetween(played, pPrev, pStep, preview.part).filter((p) => !p.a.enter) : pathsBetween(plan, prev, step)
+  const now = preview?.live
+  const drawn = preview ? frameAt(played, pPrev, pStep, preview.part, clockAt(played, pPrev, pStep, preview.part, preview.ms)) : frameAt(plan, null, step)
+  const frame = now ? { ...drawn, tokens: now.tokens } : drawn
+  const moving = now ? now.paths : preview ? pathsBetween(played, pPrev, pStep, preview.part).filter((p) => !p.a.enter) : pathsBetween(plan, prev, step)
   // While editing, the reach of a selected circle's explosion shows as a ring.
   const reach = {
     hit: new Set(),
@@ -737,9 +750,9 @@ export default function RaidPlanEditor({ guide, initial, isSaved, loadError, ren
             slug={slug}
             frame={frame}
             paths={showPaths ? moving : []}
-            focus={preview ? focusOf(played, pPrev, pStep, preview.part, as || null) : null}
+            focus={now ? now.focus : preview ? focusOf(played, pPrev, pStep, preview.part, as || null) : null}
             lit={preview ? litZones(pPrev, pStep, preview.part) : null}
-            blasts={preview ? blastsAt(played, pPrev, pStep, preview.part, preview.ms) : reach}
+            blasts={now ? now.blasts : preview ? blastsAt(played, pPrev, pStep, preview.part, preview.ms) : reach}
             named={preview ? [...(lines(pStep)[preview.part - 1] || '').matchAll(/\{c:([^}|]+)/g)].map((m) => m[1]) : null}
             role={preview ? as || null : null}
             parts={preview ? null : parts}
@@ -848,6 +861,44 @@ export default function RaidPlanEditor({ guide, initial, isSaved, loadError, ren
               Click a circle or a zone to change it. Drag over the floor to select several, or Shift-click to add one. Arrow keys nudge, Delete removes, Ctrl+D
               duplicates.
             </p>
+          )}
+          {!count && (
+            <>
+              <label className="rg-check">
+                <input data-swarm type="checkbox" checked={!!step.swarm} onChange={(e) => setStep({ swarm: e.target.checked ? { bugs: 21, burst: 7, r: 8 } : undefined })} /> Live bugs on this step
+              </label>
+              {step.swarm && (
+                <>
+                  <p className="muted">Everyone moves and dodges by themselves here. Press Play this step to see it.</p>
+                  {[
+                    ['bugs', 'Bugs in the room', 0, 40],
+                    ['burst', 'Swelling at once', 0, 12],
+                    ['r', 'Yards', 1, 30],
+                  ].map(([k, name, min, max]) => (
+                    <label key={k} className="rp-field">
+                      {name}
+                      <input type="number" min={min} max={max} value={step.swarm[k]} onChange={(e) => setStep({ swarm: { ...step.swarm, [k]: clamp(Math.round(+e.target.value) || min, min, max) } })} />
+                    </label>
+                  ))}
+                  {[
+                    ['part', 'They start swelling on line', 'the first'],
+                    ['example', 'Right and wrong example on line', 'none'],
+                  ].map(([k, name, none]) => (
+                    <label key={k} className="rp-field">
+                      {name}
+                      <select value={step.swarm[k] || 0} onChange={(e) => setStep({ swarm: { ...step.swarm, [k]: +e.target.value || undefined } })}>
+                        <option value={0}>{none}</option>
+                        {lines(step).map((_, n) => (
+                          <option key={n} value={n + 1}>
+                            {n + 1}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </>
+              )}
+            </>
           )}
           {count > 1 && <h4>{count} selected</h4>}
           {oneToken && (
@@ -1071,6 +1122,37 @@ export default function RaidPlanEditor({ guide, initial, isSaved, loadError, ren
                   ))}
                 </select>
               </label>
+              {(oneZone.type === 'cone' || oneZone.type === 'ellipse') && (
+                <>
+                  <label className="rp-field">
+                    Animation
+                    <select data-fx value={oneZone.fx?.kind || ''} onChange={(e) => setZone({ fx: e.target.value ? { kind: e.target.value, token: oneZone.fx?.token || plan.tokens.find((t) => isRaider(t.kind) && step.pos[t.id])?.id || '' } : undefined })}>
+                      <option value="">none</option>
+                      {Object.entries(FX)
+                        .filter(([k]) => (oneZone.type === 'cone') === (k !== 'freeze'))
+                        .map(([k, v]) => (
+                          <option key={k} value={k}>
+                            {v.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  {oneZone.fx && (
+                    <label className="rp-field">
+                      {oneZone.fx.kind === 'lock' ? 'Target' : 'Cast by'}
+                      <select value={oneZone.fx.token} onChange={(e) => setZone({ fx: { ...oneZone.fx, token: e.target.value } })}>
+                        {plan.tokens
+                          .filter((t) => isRaider(t.kind) && step.pos[t.id])
+                          .map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.label || KINDS[t.kind].label}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
+                </>
+              )}
               {oneZone.type === 'line' && (
                 <>
                   <label className="rg-check">
