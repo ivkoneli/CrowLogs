@@ -6,16 +6,19 @@ import {
   BLAST,
   DEFAULT_MAP,
   KINDS,
+  MOMENT,
   MIN_PATH,
   STAGE_H,
   STAGE_W,
   SWATCHES,
   blastsAt,
+  clockAt,
   clamp,
   cluster,
   edit,
   flatSteps,
   focusOf,
+  isRaider,
   frameAt,
   lineText,
   lines,
@@ -25,6 +28,7 @@ import {
   partCount,
   partOf,
   partTime,
+  startOf,
   pathsBetween,
   planFor,
   quad,
@@ -81,6 +85,8 @@ function SpellSelect({ spells, value, none, onChange }) {
     </select>
   )
 }
+
+const exampleIn = (ex) => ex.in.map((r) => (r === 'all' ? 'everyone' : KINDS[r].label.toLowerCase())).join(' and ') + ' guide'
 
 export default function RaidPlanEditor({ guide, initial, isSaved, loadError, renderText, onSaved, onClose, fullButton }) {
   const slug = guide.slug
@@ -256,7 +262,7 @@ export default function RaidPlanEditor({ guide, initial, isSaved, loadError, ren
       const n = d.tokens.filter((t) => t.kind === kind).length + 1
       d.tokens.push({ id, kind, label: kind === 'boss' ? guide.name : `${k.short}${n}`.slice(0, 3), count: 1, size: k.size })
       // A raider is there for the whole fight; an add or a second boss appears from here on.
-      const from = kind === 'boss' || kind === 'add' ? at : 0
+      const from = isRaider(kind) ? 0 : at
       s.slice(from).forEach((st) => (st.pos[id] = { ...inside(p), ...(kind === 'boss' ? { dir: 90 } : {}) }))
     })
     setSel(new Set([id]))
@@ -413,11 +419,7 @@ export default function RaidPlanEditor({ guide, initial, isSaved, loadError, ren
     change((d, _, cur) => {
       const copy = { ...structuredClone(cur), id: newId('s'), title: '', text: '' }
       for (const p of Object.values(copy.pos)) {
-        delete p.via
-        delete p.note
-        delete p.part
-        delete p.blast
-        delete p.mark
+        for (const k of MOMENT) delete p[k]
       }
       for (const z of copy.zones) {
         delete z.part
@@ -448,11 +450,7 @@ export default function RaidPlanEditor({ guide, initial, isSaved, loadError, ren
     change((d) => {
       const copy = { ...structuredClone(d.phases[pi].steps.at(-1)), id: newId('s'), title: '', text: '' }
       for (const p of Object.values(copy.pos)) {
-        delete p.via
-        delete p.note
-        delete p.part
-        delete p.blast
-        delete p.mark
+        for (const k of MOMENT) delete p[k]
       }
       for (const z of copy.zones) {
         delete z.part
@@ -538,6 +536,10 @@ export default function RaidPlanEditor({ guide, initial, isSaved, loadError, ren
         Handle('dir', p.x + r * Math.cos(a), p.y + r * Math.sin(a), (s, _, __, q) => (s.pos[id].dir = deg(q.y - s.pos[id].y, q.x - s.pos[id].x)), 'Drag to turn'),
       )
     }
+    if (p.ex)
+      handles.push(
+        Handle('ex', p.ex.x, p.ex.y, (s, _, __, q) => Object.assign(s.pos[id].ex, inside(q)), `Where they go as the example (${exampleIn(p.ex)})`, { 'data-kind': 'ex' }),
+      )
     const a = prev?.pos[id]
     if (showPaths && a && Math.hypot(a.x - p.x, a.y - p.y) > MIN_PATH) {
       const m = quad(a, p.via, p, 0.5)
@@ -602,12 +604,12 @@ export default function RaidPlanEditor({ guide, initial, isSaved, loadError, ren
   }, [at, plan, as])
   const played = useMemo(() => planFor(plan, as || null), [plan, as])
   const pStep = flatSteps(played)[at].step
-  const pPrev = at > 0 ? flatSteps(played)[at - 1].step : null
+  const pPrev = at > 0 ? flatSteps(played)[at - 1].step : startOf(played)
   const playing = !!preview
   useEffect(() => {
     if (!playing) return
     let raf
-    const times = Array.from({ length: partCount(pStep) }, (_, i) => partTime(played, pPrev, pStep, i + 1, 1100).total + 800)
+    const times = Array.from({ length: partCount(pStep) }, (_, i) => partTime(played, pPrev, pStep, i + 1).total + 800)
     const t0 = performance.now()
     const tick = (now) => {
       let ms = Math.max(0, now - t0)
@@ -621,9 +623,8 @@ export default function RaidPlanEditor({ guide, initial, isSaved, loadError, ren
     return () => cancelAnimationFrame(raf)
   }, [playing, played, pStep, pPrev])
 
-  const walk = preview && partTime(played, pPrev, pStep, preview.part, 1100).move
-  const frame = preview ? frameAt(played, pPrev, pStep, preview.part, Math.min(1, preview.ms / walk)) : frameAt(plan, null, step)
-  const moving = preview ? pathsBetween(played, pPrev, pStep, preview.part) : pathsBetween(plan, prev, step)
+  const frame = preview ? frameAt(played, pPrev, pStep, preview.part, clockAt(played, pPrev, pStep, preview.part, preview.ms)) : frameAt(plan, null, step)
+  const moving = preview ? pathsBetween(played, pPrev, pStep, preview.part).filter((p) => !p.a.enter) : pathsBetween(plan, prev, step)
   // While editing, the reach of a selected circle's explosion shows as a ring.
   const reach = {
     hit: new Set(),
@@ -738,7 +739,7 @@ export default function RaidPlanEditor({ guide, initial, isSaved, loadError, ren
             paths={showPaths ? moving : []}
             focus={preview ? focusOf(played, pPrev, pStep, preview.part, as || null) : null}
             lit={preview ? litZones(pPrev, pStep, preview.part) : null}
-            blasts={preview ? blastsAt(played, pStep, preview.part, preview.ms - walk) : reach}
+            blasts={preview ? blastsAt(played, pPrev, pStep, preview.part, preview.ms) : reach}
             named={preview ? [...(lines(pStep)[preview.part - 1] || '').matchAll(/\{c:([^}|]+)/g)].map((m) => m[1]) : null}
             role={preview ? as || null : null}
             parts={preview ? null : parts}
@@ -977,6 +978,35 @@ export default function RaidPlanEditor({ guide, initial, isSaved, loadError, ren
               </select>
             </label>
           )}
+          {selTokens.length > 0 && (
+            <label className="rp-field">
+              Starts moving after (seconds)
+              <input
+                data-wait
+                type="number"
+                min="0"
+                max="9"
+                step="0.1"
+                value={step.pos[selTokens[0].id].wait || 0}
+                onChange={(e) =>
+                  change((_, __, s) => {
+                    for (const t of selTokens) {
+                      if (+e.target.value > 0) s.pos[t.id].wait = clamp(+e.target.value, 0, 9)
+                      else delete s.pos[t.id].wait
+                    }
+                  }, 'wait')
+                }
+              />
+            </label>
+          )}
+          {oneToken && step.pos[oneToken.id].ex && (
+            <p className="muted">
+              In the {exampleIn(step.pos[oneToken.id].ex)} this circle is the {step.pos[oneToken.id].ex.mark === 'bad' ? 'wrong' : 'right'} example and goes to the pink handle instead.{' '}
+              <button type="button" className="rp-link" onClick={() => change((_, __, s) => delete s.pos[oneToken.id].ex)}>
+                Remove
+              </button>
+            </p>
+          )}
           {count > 0 && blastable.length === count && (
             <>
               <label className="rg-check">
@@ -994,6 +1024,10 @@ export default function RaidPlanEditor({ guide, initial, isSaved, loadError, ren
                       <input type="number" min="1" max="60" value={blast.r} onChange={(e) => setBlast({ r: clamp(+e.target.value || 1, 1, 60) })} />
                     </label>
                   )}
+                  <label className="rp-field">
+                    Bursts
+                    <input type="number" min="1" max="5" value={blast.times || 1} onChange={(e) => setBlast({ times: clamp(Math.round(+e.target.value) || 1, 1, 5) })} />
+                  </label>
                   <label className="rp-field">
                     On line
                     <select value={blast.part || 0} onChange={(e) => setBlast({ part: +e.target.value || undefined })}>

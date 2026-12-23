@@ -1,59 +1,82 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import RaidStage from './RaidStage.jsx'
-import { KINDS, blankPlan, blastsAt, flatSteps, focusOf, frameAt, lines, litZones, partCount, partTime, pathsBetween, planFor } from '../lib/raidPlans/model.js'
+import { KINDS, blankPlan, blastsAt, clockAt, flatSteps, focusOf, frameAt, lines, litZones, partCount, partTime, pathsBetween, planFor, startOf } from '../lib/raidPlans/model.js'
 import { loadPlan, readDraft, shippedPlan } from '../lib/raidPlans/index.js'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
-import { ROLE_INFO, SPELLS, hasMap, spellIconUrl } from '../lib/raidGuides.js'
+import { ROLE_INFO, hasMap } from '../lib/raidGuides.js'
 import { isAdmin } from '../lib/admin.js'
 import '../raidPlan.css'
 
 const RaidPlanEditor = lazy(() => import('./RaidPlanEditor.jsx'))
 
-function FullButton({ full, setFull }) {
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+// ───────────── the text, word by word ─────────────
+const WORD_MS = 55
+// Words, with the guide's markup ({s:…}, **…**) kept in one piece.
+const chunks = (line) => line.match(/(?:\{[^}]*\}|\*\*.+?\*\*|[^\s{*]|\{|\*)+/g) || []
+const spokenMs = (line) => chunks(line).length * WORD_MS
+// Long enough to read the line after it has come in.
+const readingMs = (line) => 1400 + line.replace(/\{\w:([^}|]+)(?:\|([^}]+))?\}/g, '$1').length * 42
+
+function Reveal({ line, still, renderText }) {
   return (
-    <button type="button" className={`rp-btn ${full ? '' : 'primary'}`} onClick={() => setFull(!full)}>
-      {full ? 'Exit full screen' : 'Full screen'}
-    </button>
+    <p className="rp-say">
+      {chunks(line).map((c, i) => (
+        <span key={i}>
+          <span className={still ? '' : 'rp-word'} style={still ? undefined : { animationDelay: `${i * WORD_MS}ms` }}>
+            {renderText(c)}
+          </span>{' '}
+        </span>
+      ))}
+    </p>
   )
 }
 
-const MOVE_MS = 1100
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
-// Long enough to watch the move and read the line.
-const readingTime = (line) => MOVE_MS + Math.min(7000, 1200 + line.length * 30)
+const Icon = ({ d }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d={d} />
+  </svg>
+)
+const PLAY = 'M7 4.5v15l12.5-7.5z'
+const PAUSE = 'M6.5 5h4v14h-4zM13.5 5h4v14h-4z'
+const AGAIN = 'M12 5V1.5L7 6l5 4.5V7a5.5 5.5 0 1 1-5.4 6.5H4.6A7.5 7.5 0 1 0 12 5z'
 
-// Who carries what on this step, for the list beside the arena.
-function debuffsOn(plan, step) {
-  const by = new Map()
-  for (const t of plan.tokens) {
-    const d = step.pos[t.id]?.debuff
-    if (!d || !SPELLS[d.spell]) continue
-    if (!by.has(d.spell)) by.set(d.spell, { ...d, who: [] })
-    by.get(d.spell).who.push(t.label || KINDS[t.kind].label)
-  }
-  return [...by.values()]
+function RolePicker({ role, roles, onPick }) {
+  return (
+    <div className="rp-roles" role="group" aria-label="Whose guide">
+      {roles.map((r) => (
+        <button key={r.label} type="button" className={role === r.value ? 'on' : ''} style={r.value ? { '--role': ROLE_INFO[r.value].color } : undefined} aria-pressed={role === r.value} onClick={() => onPick(r.value)}>
+          {r.value && <i style={{ background: KINDS[r.value].color }} />}
+          {r.label}
+        </button>
+      ))}
+    </div>
+  )
 }
 
-function PlanPlayer({ guide, plan: source, role, roles, setRole, renderText, onEdit, full, setFull }) {
+// The guide itself, always full screen: the arena, one line of text under it, big controls.
+function PlanPlayer({ guide, plan: source, role, roles, setRole, renderText, onClose }) {
   const plan = useMemo(() => planFor(source, role), [source, role])
   const steps = useMemo(() => flatSteps(plan), [plan])
+  const start = useMemo(() => startOf(plan), [plan])
   // Step i, part k (from 1). Each part is one line of the text and the people it's about.
-  const [at, setAt] = useState({ i: 0, k: 1, still: true })
-  const [ms, setMs] = useState(Infinity) // since the part began; Infinity = finished
-  const [playing, setPlaying] = useState(false)
+  const [at, setAt] = useState(() => ({ i: 0, k: 1, still: reducedMotion() }))
+  const [ms, setMs] = useState(() => (reducedMotion() ? Infinity : 0)) // since the part began; Infinity = finished
+  const [playing, setPlaying] = useState(true)
+  const [hint, setHint] = useState(true)
   const [showPaths, setShowPaths] = useState(true)
   const [showMap, setShowMap] = useState(false)
-  const stage = useRef(null)
   const phone = useMediaQuery('(max-width: 640px)')
   const cur = Math.min(at.i, steps.length - 1)
   const last = steps.length - 1
-  const { step, phase } = steps[cur]
-  const prev = cur > 0 ? steps[cur - 1].step : null
+  const { step } = steps[cur]
+  const prev = cur > 0 ? steps[cur - 1].step : start
   const parts = partCount(step)
   const part = Math.min(at.k, parts)
-  const time = partTime(plan, prev, step, part, MOVE_MS)
+  const { total } = partTime(plan, prev, step, part)
   const atEnd = cur === last && part === parts
+  const line = lines(step)[part - 1] || ''
 
   const go = (i, k, still = reducedMotion()) => {
     setMs(still ? Infinity : 0)
@@ -64,78 +87,84 @@ function PlanPlayer({ guide, plan: source, role, roles, setRole, renderText, onE
   const nextRef = useRef(next)
   nextRef.current = next
 
-  const { total } = time
+  const busy = Math.max(total, spokenMs(line) + 300)
   useEffect(() => {
     if (at.still) return
     let raf
-    let start
+    let from
     const tick = (now) => {
-      start ??= now
-      const gone = now - start
-      setMs(gone < total ? gone : Infinity)
-      if (gone < total) raf = requestAnimationFrame(tick)
+      from ??= now
+      const gone = now - from
+      setMs(gone < busy ? gone : Infinity)
+      if (gone < busy) raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [at, total])
+  }, [at, busy])
 
-  const line = lines(step)[part - 1] || ''
   useEffect(() => {
     if (!playing) return
     if (atEnd) {
-      setPlaying(false)
-      return
+      const id = setTimeout(() => setPlaying(false), busy)
+      return () => clearTimeout(id)
     }
-    const id = setTimeout(() => nextRef.current(), Math.max(readingTime(line), total + 900))
+    const id = setTimeout(() => nextRef.current(), Math.max(readingMs(line), total + 900))
     return () => clearTimeout(id)
-  }, [playing, at, atEnd, line, total])
+  }, [playing, at, atEnd, line, total, busy])
 
-  const frame = frameAt(plan, prev, step, part, ease(Math.min(1, ms / time.move)))
-  const blasts = blastsAt(plan, step, part, ms - time.move)
-  const named = [...line.matchAll(/\{c:([^}|]+)/g)].map((m) => m[1])
+  useEffect(() => {
+    const id = setTimeout(() => setHint(false), 9000)
+    return () => clearTimeout(id)
+  }, [])
+
+  // Stepping by hand stops the autoplay: from there on it goes at the viewer's pace.
   const by = (n) => {
     setPlaying(false)
+    setHint(false)
     if (n > 0) next()
     else back()
   }
-  const jump = (i, k = 1) => {
-    setPlaying(false)
-    go(i, k)
+  const toggle = () => {
+    setHint(false)
+    if (!playing && atEnd) go(0, 1)
+    setPlaying(!playing)
   }
-  const byRef = useRef(by)
-  byRef.current = by
-  // ← → go part by part: always in full screen, otherwise while the arena is on screen.
+  const keys = useRef(null)
+  keys.current = { ArrowRight: () => by(1), ArrowLeft: () => by(-1), ' ': toggle, Escape: onClose }
+  const root = useRef(null)
   useEffect(() => {
+    root.current.focus({ preventScroll: true })
     const onKey = (e) => {
-      const dir = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
-      if (!dir || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.target.closest?.('input:not([type=checkbox]), textarea, select')) return
-      const r = stage.current.getBoundingClientRect()
-      const mid = (r.top + r.bottom) / 2
-      if (!full && (mid < 0 || mid > window.innerHeight)) return
+      const act = keys.current[e.key]
+      if (!act || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+      // Space on a focused button presses that button.
+      if (e.key === ' ' && e.target.closest?.('button, input, summary, a')) return
       e.preventDefault()
-      byRef.current(dir)
+      act()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [full])
-  // Keep the current line in view when the text is longer than the full-screen column.
-  const caption = useRef(null)
-  useEffect(() => {
-    const box = caption.current
-    const now = box?.querySelector('.rp-line-text.on')
-    if (!full || !now) return
-    const over = now.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom
-    if (over > 0) box.scrollTop += over + 8
-    else if (part === 1) box.scrollTop = 0
-  }, [full, cur, part])
-  const debuffs = debuffsOn(plan, step)
-  const kinds = [...new Set(plan.tokens.filter((tk) => tk.kind !== 'boss').map((tk) => tk.kind))]
+  }, [])
+
+  const frame = frameAt(plan, prev, step, part, clockAt(plan, prev, step, part, ms))
+  const blasts = blastsAt(plan, prev, step, part, ms)
+  const named = [...line.matchAll(/\{c:([^}|]+)/g)].map((m) => m[1])
+  const done = ms === Infinity
 
   return (
-    <div className="rp-player">
-      <div className="rg-figure-head">
-        <h3>{full ? guide.name : 'Step by step'}</h3>
-        <div className="rg-figure-tools">
+    // Clicks don't take the focus, so Space keeps meaning play / pause.
+    <div className="rp-player" ref={root} tabIndex={-1} onMouseDown={(e) => e.target.closest('button') && e.preventDefault()}>
+      <div className="rp-top">
+        <h3>{guide.name}</h3>
+        <RolePicker
+          role={role}
+          roles={roles}
+          onPick={(r) => {
+            setRole(r)
+            go(cur, 1)
+          }}
+        />
+        <div className="rp-top-right">
           {hasMap(guide) && (
             <label className="rg-check">
               <input type="checkbox" checked={showMap} onChange={(e) => setShowMap(e.target.checked)} /> In-game map
@@ -144,52 +173,72 @@ function PlanPlayer({ guide, plan: source, role, roles, setRole, renderText, onE
           <label className="rg-check">
             <input type="checkbox" checked={showPaths} onChange={(e) => setShowPaths(e.target.checked)} /> Paths
           </label>
-          {onEdit && (
-            <button type="button" className="rp-btn" onClick={onEdit}>
-              Edit
-            </button>
-          )}
-          <FullButton full={full} setFull={setFull} />
+          <button type="button" className="rp-close" onClick={onClose}>
+            ✕ <span>Close</span>
+          </button>
         </div>
       </div>
 
-      <div className="rg-filter" role="group" aria-label="Whose guide">
-        <span className="rg-filter-label">Guide for</span>
-        {roles.map((r) => (
-          <button
-            key={r.label}
-            type="button"
-            className={`rg-filter-btn ${role === r.value ? 'on' : ''}`}
-            style={r.value ? { '--role': ROLE_INFO[r.value].color } : undefined}
-            aria-pressed={role === r.value}
-            onClick={() => {
-              setPlaying(false)
-              go(cur, 1, true)
-              setRole(r.value)
-            }}
-          >
-            {r.label}
-          </button>
-        ))}
+      <div className="rp-screen">
+        <RaidStage
+          showMap={showMap}
+          arena={plan.arena}
+          slug={guide.slug}
+          frame={frame}
+          paths={showPaths ? pathsBetween(plan, prev, step, part).filter((p) => !p.a.enter) : []}
+          focus={focusOf(plan, prev, step, part, role)}
+          lit={litZones(prev, step, part)}
+          blasts={blasts}
+          named={named}
+          role={role}
+          crop={phone}
+          label={`${guide.name}, step ${cur + 1}: ${step.title}`}
+        />
+        {hint && (
+          <div className="rp-hello">
+            {phone ? (
+              <span>
+                It plays by itself. Tap <b>Next</b> to go at your own pace.
+              </span>
+            ) : (
+              <>
+                <span>It plays by itself. Go at your own pace with</span>
+                <kbd>←</kbd>
+                <kbd>→</kbd>
+                <span>
+                  or <b>Next</b>
+                </span>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="rp-phases">
+      <div className="rp-caption" aria-live={playing ? 'off' : 'polite'}>
+        <h4>{step.title}</h4>
+        <Reveal key={`${role}-${cur}-${part}`} line={line} still={at.still} renderText={renderText} />
+      </div>
+
+      <div className="rp-track">
         {plan.phases.map((p, pi) => (
-          <div key={p.id} className={`rp-phase ${p === phase ? 'on' : ''}`}>
-            <span className="rp-phase-name">{p.name}</span>
-            <div className="rp-dots">
+          <div key={p.id} className="rp-track-phase" style={{ flexGrow: p.steps.length }}>
+            <span className={steps[cur].pi === pi ? 'on' : ''}>{p.name}</span>
+            <div>
               {steps.map((s, n) =>
                 s.pi !== pi ? null : (
                   <button
                     key={s.step.id}
                     type="button"
-                    className={`rp-dot ${n === cur ? 'on' : ''} ${n < cur ? 'done' : ''}`}
+                    className={`rp-seg ${n === cur ? 'on' : ''}`}
                     aria-label={`Step ${n + 1}: ${s.step.title}`}
                     aria-current={n === cur ? 'step' : undefined}
                     title={s.step.title}
-                    onClick={() => jump(n)}
+                    onClick={() => {
+                      setHint(false)
+                      go(n, 1)
+                    }}
                   >
-                    {n + 1}
+                    <i style={{ width: `${n < cur ? 100 : n > cur ? 0 : (part / parts) * 100}%` }} />
                   </button>
                 ),
               )}
@@ -198,125 +247,82 @@ function PlanPlayer({ guide, plan: source, role, roles, setRole, renderText, onE
         ))}
       </div>
 
-      <div className="rp-view">
-        <div className="rp-main">
-      <RaidStage
-        ref={stage}
-        showMap={showMap}
-        arena={plan.arena}
-        slug={guide.slug}
-        frame={frame}
-        paths={showPaths ? pathsBetween(plan, prev, step, part) : []}
-        focus={focusOf(plan, prev, step, part, role)}
-        lit={litZones(prev, step, part)}
-        blasts={blasts}
-        named={named}
-        role={role}
-        crop={phone}
-        label={`${guide.name}, step ${cur + 1}: ${step.title}`}
-      />
-
       <div className="rp-bar">
-        <button type="button" className="rp-btn" onClick={() => by(-1)} disabled={cur === 0 && part === 1}>
+        <button type="button" className="rp-nav" onClick={() => by(-1)} disabled={cur === 0 && part === 1}>
           ← Back
         </button>
-        <button
-          type="button"
-          className="rp-btn"
-          onClick={() => {
-            if (!playing && atEnd) go(0, 1)
-            setPlaying(!playing)
-          }}
-        >
-          {playing ? 'Pause' : 'Play'}
+        <button type="button" className="rp-playbtn" onClick={toggle} aria-label={playing ? 'Pause' : atEnd ? 'Play again' : 'Play'}>
+          <Icon d={playing ? PAUSE : atEnd ? AGAIN : PLAY} />
         </button>
-        <button type="button" className="rp-btn primary" onClick={() => by(1)} disabled={atEnd}>
+        <button type="button" className={`rp-nav next ${done && !playing && !atEnd ? 'ready' : ''}`} onClick={() => by(1)} disabled={atEnd}>
           Next →
         </button>
-        <ul className="rp-key">
-          {kinds.map((k) => (
-            <li key={k} style={{ '--tk': KINDS[k].color }}>
-              {KINDS[k].label}
-            </li>
-          ))}
-        </ul>
-      </div>
-        </div>
-
-      <div className="rp-caption" ref={caption} aria-live={playing ? 'off' : 'polite'}>
-        {role && (
-          <p className="rp-guide-for" style={{ '--role': ROLE_INFO[role].color }}>
-            {ROLE_INFO[role].label} guide: your circles have a white edge
-          </p>
-        )}
-        <h4>
-          <span className="rp-caption-n">
-            {cur + 1}/{steps.length}
-          </span>
-          {step.title}
-        </h4>
-        {parts > 1 && (
-          <div className="rp-pips">
-            {Array.from({ length: parts }, (_, n) => (
-              <button
-                key={n}
-                type="button"
-                className={n + 1 === part ? 'on' : n + 1 < part ? 'done' : ''}
-                aria-label={`Part ${n + 1} of ${parts}`}
-                aria-current={n + 1 === part ? 'step' : undefined}
-                onClick={() => jump(cur, n + 1)}
-              />
-            ))}
-          </div>
-        )}
-        {/* One line at a time: the current one lit up, the earlier ones faded. */}
-        {lines(step)
-          .slice(0, part)
-          .map((l, n) => (
-            <p key={`${cur}-${n}`} className={`rp-line-text ${n + 1 === part ? 'on' : ''}`}>
-              {renderText(l)}
-            </p>
-          ))}
-          {debuffs.length > 0 && (
-            <ul className="rp-debuffs">
-              {debuffs.map((d) => (
-                <li key={d.spell} style={{ '--db': d.color }}>
-                  <img src={spellIconUrl(SPELLS[d.spell].icon)} alt="" />
-                  <div>
-                    <strong>{SPELLS[d.spell].name}</strong>
-                    <span>{d.who.join(', ')}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="rp-keys">Use ← → to go through it{full ? ', Esc to close' : ''}</p>
-        </div>
       </div>
     </div>
   )
 }
 
-// The "Step by step" card on a guide page. Bosses without a plan show nothing, except to
-// the admin, who can start one.
+// What the page shows before that: the arena with one big play button.
+function Poster({ guide, plan: source, role, onPlay }) {
+  const plan = useMemo(() => planFor(source, role), [source, role])
+  const steps = useMemo(() => flatSteps(plan), [plan])
+  const minutes = useMemo(() => {
+    let ms = 0
+    let prev = startOf(plan)
+    for (const { step } of steps) {
+      lines(step).forEach((l, i) => (ms += Math.max(readingMs(l), partTime(plan, prev, step, i + 1).total + 900)))
+      prev = step
+    }
+    return Math.max(1, Math.round(ms / 60000))
+  }, [plan, steps])
+  return (
+    <button type="button" className="rp-poster" onClick={onPlay}>
+      <RaidStage arena={plan.arena} slug={guide.slug} frame={frameAt(plan, null, steps[0].step, 1, 1)} label="" aria-hidden="true" />
+      <span className="rp-poster-front">
+        <span className="rp-bigplay">
+          <Icon d={PLAY} />
+        </span>
+        <strong>Play the {guide.name} guide</strong>
+        <span>
+          {role ? `${ROLE_INFO[role].label} version` : 'Everyone’s version'} · about {minutes} min · opens full screen
+        </span>
+      </span>
+    </button>
+  )
+}
+
+// The guide card on a boss page. Bosses without a plan show nothing, except to the admin,
+// who can start one.
 export default function RaidPlan({ guide, role, roles, setRole, renderText }) {
   const admin = isAdmin()
   const [state, setState] = useState(null)
   const [editing, setEditing] = useState(false)
   // Full screen covers the whole page, sidebar included; the page behind stops scrolling.
   const [full, setFull] = useState(false)
+  const open = () => {
+    setFull(true)
+    // The browser's own full screen where there is one (not on iPhones); the cover works without it.
+    document.documentElement.requestFullscreen?.().catch(() => {})
+  }
+  const close = useCallback(() => {
+    setFull(false)
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+  }, [])
   useEffect(() => {
     if (!full) return
-    const onKey = (e) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) setFull(false)
-    }
+    // Esc in the browser's full screen only tells us that it ended.
+    const onChange = () => !document.fullscreenElement && setFull(false)
+    const onKey = (e) => e.key === 'Escape' && !e.defaultPrevented && close()
     document.documentElement.classList.add('rp-lock')
+    document.addEventListener('fullscreenchange', onChange)
     window.addEventListener('keydown', onKey)
     return () => {
       document.documentElement.classList.remove('rp-lock')
+      document.removeEventListener('fullscreenchange', onChange)
       window.removeEventListener('keydown', onKey)
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
     }
-  }, [full])
+  }, [full, close])
   useEffect(() => {
     let live = true
     loadPlan(guide.slug).then((s) => live && setState(s))
@@ -328,7 +334,6 @@ export default function RaidPlan({ guide, role, roles, setRole, renderText }) {
   if (!state)
     return shippedPlan(guide.slug) ? (
       <section className="rg-card rp" aria-busy="true" aria-label="Loading the step-by-step guide">
-        <span className="sk rp-sk-head" />
         <span className="sk rp-sk-stage" />
       </section>
     ) : null
@@ -346,26 +351,40 @@ export default function RaidPlan({ guide, role, roles, setRole, renderText }) {
             loadError={state.error}
             renderText={renderText}
             onSaved={(next) => setState({ plan: next, saved: true, error: null })}
-            onClose={() => setEditing(false)}
-            fullButton={<FullButton full={full} setFull={setFull} />}
+            onClose={() => {
+              close()
+              setEditing(false)
+            }}
+            fullButton={
+              <button type="button" className={`rp-btn ${full ? '' : 'primary'}`} onClick={full ? close : open}>
+                {full ? 'Exit full screen' : 'Full screen'}
+              </button>
+            }
           />
         </Suspense>
       </section>
     )
 
+  const editButton = admin && (
+    <button type="button" className="rp-btn" onClick={() => setEditing(true)}>
+      {plan ? 'Edit' : readDraft(guide.slug) ? 'Continue your draft' : 'Create a plan'}
+    </button>
+  )
   return (
     <section className={`rg-card rp ${full ? 'rp-full' : ''}`}>
-      {plan ? (
-        <PlanPlayer guide={guide} plan={plan} role={role} roles={roles} setRole={setRole} renderText={renderText} onEdit={admin ? () => setEditing(true) : null} full={full} setFull={setFull} />
+      {plan && full ? (
+        <PlanPlayer guide={guide} plan={plan} role={role} roles={roles} setRole={setRole} renderText={renderText} onClose={close} />
       ) : (
-        <div className="rg-figure-head">
-          <h3>Step by step</h3>
-          <button type="button" className="rp-btn primary" onClick={() => setEditing(true)}>
-            {readDraft(guide.slug) ? 'Continue your draft' : 'Create a plan'}
-          </button>
-        </div>
+        <>
+          {plan && <Poster guide={guide} plan={plan} role={role} onPlay={open} />}
+          {editButton && (
+            <div className="rp-admin">
+              <span className="muted">Step by step{state.error ? `: couldn't read the saved plan (${state.error})` : ''}</span>
+              {editButton}
+            </div>
+          )}
+        </>
       )}
-      {admin && state.error && <p className="rp-note warn">Couldn&apos;t read the saved plan ({state.error}).</p>}
     </section>
   )
 }

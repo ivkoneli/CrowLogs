@@ -190,46 +190,6 @@
 .rp-dot.add {
   border-style: dashed;
 }
-.rp-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem;
-  margin: 0.7rem 0;
-}
-.rp-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.2rem 0.9rem;
-  margin: 0 0 0 auto;
-  padding: 0;
-  list-style: none;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-.rp-key li::before {
-  content: '';
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 0.35rem;
-  border-radius: 50%;
-  background: var(--tk);
-}
-.rp-caption h4 {
-  margin: 0 0 0.35rem;
-  font-size: 1.05rem;
-}
-.rp-caption-n {
-  margin-right: 0.55rem;
-  color: var(--muted);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.rp-caption p {
-  margin: 0.15rem 0;
-  line-height: 1.75;
-}
 .rp-note {
   margin: 0 0 0.7rem;
   font-size: 0.85rem;
@@ -282,6 +242,9 @@
   stroke: #6d3fe0;
   stroke-width: 3;
   cursor: grab;
+}
+.rp-handle[data-kind='ex'] {
+  fill: #f472b6;
 }
 .rp-handle[data-kind='via'] {
   fill: var(--highlight);
@@ -480,9 +443,6 @@
     min-width: 38px;
     height: 38px;
   }
-  .rp-key {
-    margin-left: 0;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .rp-halo {
@@ -491,11 +451,6 @@
 }
 
 /* arena beside its explanation, notes, entrance, map, full screen */
-.rp-view {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 290px;
-  gap: 1.1rem;
-}
 .rp-debuff-ring {
   fill: none;
   stroke: var(--db);
@@ -542,39 +497,6 @@
   fill-opacity: 0.25;
   stroke: #0b0815;
 }
-.rp-debuffs {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin: 0.9rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-.rp-debuffs li {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-}
-.rp-debuffs img {
-  width: 40px;
-  height: 40px;
-  border: 2px solid var(--db);
-  border-radius: 7px;
-}
-.rp-debuffs strong,
-.rp-debuffs span {
-  display: block;
-  line-height: 1.4;
-}
-.rp-debuffs span {
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-.rp-keys {
-  margin-top: 1rem !important;
-  font-size: 0.78rem;
-  color: var(--muted);
-}
 html.rp-lock {
   overflow: hidden;
   scrollbar-gutter: auto;
@@ -594,83 +516,12 @@ section.rg-card.rp-full {
   background: var(--bg);
   overflow: auto;
 }
-.rp-full .rp-player {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-.rp-full .rp-view {
-  flex: 1;
-  min-height: 0;
-  grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 460px);
-  gap: 1.6rem;
-}
-.rp-full .rp-main {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.rp-full .rp-main .rp-stage {
-  flex: 1;
-  min-height: 0;
-}
-.rp-full .rp-player .rp-caption {
-  overflow: auto;
-  font-size: 1.1rem;
-}
-.rp-full .rp-player .rp-caption h4 {
-  font-size: 1.4rem;
-}
 .rp-full .rp-editor .rp-stage {
   max-height: calc(100vh - 215px);
 }
-@media (max-width: 860px) {
-  .rp-view,
-  .rp-full .rp-view {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .rp-full .rp-player,
-  .rp-full .rp-main {
-    display: block;
-    height: auto;
-  }
-  .rp-keys {
-    display: none;
-  }
-}
-
 /* one line at a time */
 .rp-token {
   transition: opacity 0.25s;
-}
-.rp-pips {
-  display: flex;
-  gap: 0.3rem;
-  margin: 0.2rem 0 0.6rem;
-}
-.rp-pips button {
-  flex: 1;
-  max-width: 56px;
-  height: 18px;
-  padding: 0;
-  border: none;
-  background: linear-gradient(var(--border), var(--border)) center / 100% 5px no-repeat;
-}
-.rp-pips button.done {
-  background-image: linear-gradient(var(--accent-2), var(--accent-2));
-}
-.rp-pips button.on {
-  background-image: linear-gradient(var(--highlight), var(--highlight));
-}
-.rp-caption .rp-line-text {
-  margin: 0.3rem 0;
-  padding: 0.1rem 0 0.1rem 0.7rem;
-  border-left: 3px solid transparent;
-  opacity: 0.5;
-}
-.rp-caption .rp-line-text.on {
-  border-left-color: var(--highlight);
-  opacity: 1;
 }
 .rp-part-tag circle {
   fill: #fff;
@@ -686,8 +537,12 @@ section.rg-card.rp-full {
 /* spotlight, countdowns, examples, role guides */
 .rp-veil {
   fill: #06040d;
-  fill-opacity: 0.58;
+  fill-opacity: 0;
   pointer-events: none;
+  transition: fill-opacity 0.45s;
+}
+.rp-veil.on {
+  fill-opacity: 0.58;
 }
 .rp-token.mine .rp-body {
   stroke: #fff;
@@ -759,15 +614,6 @@ section.rg-card.rp-full {
   font-size: 13px;
   font-weight: 700;
 }
-.rp-player .rg-filter {
-  margin-bottom: 0.7rem;
-}
-.rp-guide-for {
-  margin: 0 0 0.35rem !important;
-  font-size: 0.8em;
-  font-weight: 700;
-  color: var(--role);
-}
 @media (prefers-reduced-motion: reduce) {
   .rp-caught {
     animation: none;
@@ -777,4 +623,363 @@ section.rg-card.rp-full {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.4rem;
+}
+
+/* bugs */
+.rp-bug-hit {
+  fill: transparent;
+}
+.rp-bug .legs {
+  fill: none;
+  stroke: #fda4af;
+  stroke-width: 1.4;
+}
+.rp-bug .shell,
+.rp-bug .head {
+  fill: #9f1239;
+  stroke: #fda4af;
+  stroke-width: 1;
+}
+.rp-bug.swollen .shell,
+.rp-bug.swollen .head {
+  fill: #f43f5e;
+  stroke: #fff;
+}
+
+/* before it plays: the arena and one big play button */
+.rp-poster {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: 12px;
+  background: #0b0815;
+  color: #fff;
+}
+.rp-poster .rp-stage {
+  height: clamp(300px, 46vh, 460px);
+  opacity: 0.4;
+  transition: opacity 0.25s;
+}
+.rp-poster:hover .rp-stage {
+  opacity: 0.6;
+}
+.rp-poster-front {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  text-shadow: 0 2px 10px #000;
+}
+.rp-poster-front strong {
+  font-size: 1.5rem;
+}
+.rp-bigplay {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  margin-bottom: 0.5rem;
+  border-radius: 50%;
+  background: #7c4dff;
+  box-shadow: 0 0 0 10px rgba(124, 77, 255, 0.28), 0 10px 40px rgba(0, 0, 0, 0.6);
+  transition: transform 0.2s;
+}
+.rp-poster:hover .rp-bigplay {
+  transform: scale(1.08);
+}
+.rp-bigplay svg {
+  width: 62px;
+  fill: #fff;
+}
+.rp-admin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.7rem;
+}
+.rp-poster + .rp-admin {
+  margin-bottom: -0.2rem;
+}
+
+/* the player: full screen, arena on top, one line of text, big controls */
+section.rg-card.rp-full:has(.rp-player) {
+  padding: 0.5rem 1.2rem 0.6rem;
+  overflow: hidden;
+}
+.rp-player {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  outline: none;
+}
+.rp-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+.rp-top h3 {
+  margin: 0;
+}
+.rp-top-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  font-size: 0.85rem;
+}
+.rp-close {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-weight: 700;
+}
+.rp-close:hover {
+  border-color: var(--accent-2);
+}
+.rp-roles {
+  display: flex;
+  gap: 0.3rem;
+}
+.rp-roles button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.rp-roles button:hover {
+  color: var(--text);
+}
+.rp-roles button.on {
+  border-color: var(--role, var(--highlight));
+  background: var(--panel-2);
+  color: var(--text);
+}
+.rp-roles i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+.rp-screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.rp-screen .rp-stage {
+  height: 100%;
+}
+.rp-hello {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: 94%;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid rgba(92, 210, 255, 0.5);
+  border-radius: 12px;
+  background: rgba(11, 8, 21, 0.94);
+  color: var(--text);
+  transform: translateX(-50%);
+  animation: rp-hello 9s both;
+  pointer-events: none;
+}
+.rp-hello kbd {
+  min-width: 34px;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid #6b5a9a;
+  border-bottom-width: 3px;
+  border-radius: 7px;
+  background: var(--panel-2);
+  font: inherit;
+  font-weight: 800;
+  text-align: center;
+}
+@keyframes rp-hello {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+  6%,
+  92% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* A title and two lines, so the arena never changes size between lines. */
+.rp-caption {
+  height: 6.1rem;
+  padding-top: 0.4rem;
+  overflow: auto;
+  text-align: center;
+}
+.rp-caption h4 {
+  margin: 0 0 0.2rem;
+  color: var(--accent-2);
+  font-size: 0.95rem;
+}
+.rp-say {
+  max-width: 72rem;
+  margin: 0 auto;
+  font-size: 1.25rem;
+  line-height: 1.55;
+}
+.rp-word {
+  display: inline-block;
+  animation: rp-word 0.42s ease-out both;
+}
+@keyframes rp-word {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+.rp-track {
+  display: flex;
+  gap: 1rem;
+  margin: 0.2rem 0 0.4rem;
+}
+.rp-track-phase {
+  flex-basis: 0;
+}
+.rp-track-phase > span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.rp-track-phase > span.on {
+  color: var(--highlight);
+}
+.rp-track-phase > div {
+  display: flex;
+  gap: 4px;
+}
+.rp-seg {
+  flex: 1;
+  height: 20px;
+  padding: 6px 0;
+  border: none;
+}
+.rp-seg i {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--highlight);
+  transition: width 0.3s;
+}
+.rp-seg {
+  background: linear-gradient(var(--border), var(--border)) center / 100% 8px no-repeat;
+}
+.rp-seg:hover {
+  background-image: linear-gradient(#5b4a86, #5b4a86);
+}
+.rp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1rem;
+}
+.rp-nav {
+  min-width: 130px;
+  padding: 0.6rem 1.3rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.rp-nav:hover:not(:disabled) {
+  border-color: var(--accent-2);
+}
+.rp-nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.rp-nav.next {
+  border-color: #7c4dff;
+  background: #6d3fe0;
+  color: #fff;
+}
+.rp-nav.ready {
+  animation: rp-ready 1.5s ease-in-out infinite;
+}
+@keyframes rp-ready {
+  50% {
+    box-shadow: 0 0 0 7px rgba(124, 77, 255, 0.35);
+  }
+}
+.rp-playbtn {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+}
+.rp-playbtn svg {
+  width: 34px;
+  fill: #1c1430;
+}
+@media (max-width: 860px) {
+  .rp-top {
+    grid-template-columns: 1fr auto;
+    gap: 0.4rem;
+  }
+  .rp-roles {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: center;
+  }
+  .rp-roles button {
+    padding: 0.35rem 0.5rem;
+    font-size: 0.8rem;
+  }
+  .rp-top-right .rg-check,
+  .rp-close span,
+  .rp-track-phase > span {
+    display: none;
+  }
+  .rp-say {
+    font-size: 1.02rem;
+    line-height: 1.5;
+  }
+  .rp-caption {
+    height: 10rem;
+  }
+  .rp-nav {
+    min-width: 0;
+    flex: 1;
+    padding: 0.75rem 0.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rp-word,
+  .rp-hello,
+  .rp-nav.ready {
+    animation: none;
+  }
 }

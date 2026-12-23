@@ -58,17 +58,17 @@ const blueZone = { id: 'blue', type: 'ellipse', x: BLUE.x, y: BLUE.y, rx: 160, r
 const orange = { id: 'orange', type: 'ellipse', x: TANKS.x, y: TANKS.y, rx: 52, ry: 32, color: '#fb923c' }
 const ground = (id, x, y, r, extra) => ({ id, type: 'ellipse', x, y, rx: r, ry: r, color: spellColor('infestedGround'), ...extra })
 
-// Rot puddles, stacked towards the edge like the purple ones in the drawing.
-const rotR = [ground('g1', 780, 205, 38, { spell: 'infestedGround', label: 'Rot puddles' }), ground('g2', 720, 150, 38)]
-const rotL = [ground('g3', 276, 140, 36)]
-const puddles = [...rotR, ...rotL, ground('g6', 205, 212, 36, { role: 'healer' })]
-const tankPuddles = [
-  ground('v1', 420, 640, 26, { spell: 'infestedGround' }),
-  ground('v2', 462, 652, 24),
-  ground('v3', 438, 612, 22),
-]
-const breathGround = [ground('b1', 312, 180, 24), ground('b2', 284, 176, 24), ground('b3', 256, 186, 22)]
-const lateRot = [ground('g4', 600, 645, 36), ground('g5', 672, 612, 36)]
+// Puddles, stacked towards the edge like the purple ones in the drawing: rot on both sides, the
+// tank's at the bottom, a few from the breath. 15 of them by the time she falls asleep.
+const pool = (id, x, y, r = 24, extra) => ground(id, x, y, r, extra)
+const puddles = [pool('g1', 780, 205, 24, { spell: 'infestedGround', label: 'Rot puddles' }), pool('g2', 722, 150), pool('g3', 276, 140)]
+const healerPuddle = pool('g6', 205, 212)
+const tankPuddles = [pool('v1', 412, 636, 20), pool('v2', 448, 650, 20), pool('v3', 432, 606, 20)]
+const breathGround = [pool('b1', 300, 190, 18), pool('b2', 328, 212, 18)]
+const lateRot = [pool('g4', 600, 645), pool('g5', 640, 628)]
+const later = [pool('g7', 742, 205), pool('g8', 694, 180), pool('g9', 772, 250), pool('g10', 238, 176)]
+const early = [...puddles, { ...healerPuddle, role: 'healer' }]
+const beforeSleep = [...puddles, healerPuddle, ...tankPuddles, ...breathGround, ...lateRot, ...later]
 
 // The mind control: the marked people (10+ stacks) stack on the pink mark right in front of the
 // tanks, and the others stand in an arc around them.
@@ -84,38 +84,80 @@ const around = Object.fromEntries(
 )
 const inMark = (extra) => Object.fromEntries(MC.map((id, i) => [id, { ...slots[i], ...extra }]))
 const mcZone = { id: 'mc', type: 'ellipse', ...MARK, rx: 50, ry: 50, color: spellColor('infestedMind') }
-const outside = { r7: { x: 672, y: 612, via: { x: 760, y: 500 } }, r8: { x: 600, y: 645, via: { x: 735, y: 610 } } }
+// A step closer to them, to bring them down.
+const closer = (id) => ({ x: MARK.x + (around[id].x - MARK.x) * 0.8, y: MARK.y + (around[id].y - MARK.y) * 0.8 })
+const outside = { r7: { x: 678, y: 590, via: { x: 760, y: 500 } }, r8: { x: 600, y: 645, via: { x: 735, y: 610 } } }
 const SHOCK = { x: 330, y: 478 }
-const dodge = { count: 3 }
 
-// Sleep phase: everyone keeps away from the puddles, wherever the clear floor is.
-const SAFE = {
-  t1: { x: 450, y: 520 }, t2: { x: 548, y: 520 }, war: { x: 385, y: 330 }, m1: { x: 420, y: 238 }, m2: { x: 470, y: 205 },
-  m3: { x: 530, y: 208 }, m4: { x: 585, y: 240 }, m5: { x: 612, y: 312 }, h1: { x: 270, y: 390 }, h2: { x: 420, y: 90 },
-  h3: { x: 585, y: 95 }, h4: { x: 750, y: 380 }, r1: { x: 250, y: 460 }, r2: { x: 265, y: 310 }, r3: { x: 345, y: 385 },
-  r4: { x: 500, y: 70 }, r5: { x: 540, y: 140 }, r6: { x: 770, y: 280 }, r7: { x: 690, y: 320 }, r8: { x: 750, y: 460 },
-}
-
-// The same floor a moment later, after everyone dodged a little.
-const DODGED = {
-  ...SAFE,
-  m1: { x: 432, y: 262 }, h2: { x: 445, y: 80 }, r2: { x: 240, y: 345 }, r3: { x: 355, y: 440 }, h3: { x: 560, y: 60 },
-  r5: { x: 520, y: 150 }, r6: { x: 790, y: 340 }, r7: { x: 680, y: 380 }, t1: { x: 480, y: 500 }, t2: { x: 570, y: 480 },
-  r8: { x: 770, y: 430 }, r1: { x: 230, y: 480 },
-}
-const swollen = (id, x, y, r, extra) => ({ id, type: 'ellipse', x, y, rx: r, ry: r, color: spellColor('heartOfSwarm'), ...extra })
-
-// The right / wrong example. Every guide shows its own people: [who, does it right, does it
-// wrong, tag]. Lines 2-5 bring the pair in; next step 1-4 is the right one, 5-8 the wrong one.
-const PAIRS = [
-  ['all,ranged', 'r2', 'r3', 'ranged'],
-  ['melee', 'm1', 'm2', 'melee'],
-  ['healer', 'h2', 'h1', 'healer'],
-  ['tank', 't1', 't2', 'tank'],
+// Sleep phase. Positions worked out so nobody stands in the way of a puddle sliding to her
+// (OFF_PATH), and after each wave everyone is out of all seven circles (8 yards).
+const xy = (o) => Object.fromEntries(Object.entries(o).map(([id, [x, y]]) => [id, { x, y }]))
+const OFF_PATH = xy({
+  r1: [293, 490], r2: [317, 314], r3: [419, 197], r4: [469, 109], r5: [556, 111],
+  r6: [654, 329], r7: [707, 320], r8: [729, 490], h1: [300, 396], h2: [399, 157],
+  h3: [627, 161], h4: [723, 403], war: [403, 334], m1: [450, 220], m2: [486, 225],
+  m3: [515, 204], m4: [541, 231], m5: [610, 338], t1: [424, 412], t2: [572, 371],
+})
+const WAVE_1 = xy({
+  r1: [263, 496], r2: [253, 329], r3: [384, 205], r4: [447, 88], r5: [543, 93],
+  r6: [588, 381], r7: [703, 302], r8: [733, 513], h1: [278, 418], h2: [373, 162],
+  h3: [636, 202], h4: [770, 366], war: [431, 356], m1: [424, 274], m2: [511, 114],
+  m3: [569, 204], m4: [558, 155], m5: [554, 383], t1: [415, 435], t2: [572, 413],
+})
+const WAVE_2 = xy({
+  r1: [249, 516], r2: [206, 318], r3: [408, 205], r4: [426, 131], r5: [581, 63],
+  r6: [572, 311], r7: [729, 290], r8: [757, 508], h1: [296, 456], h2: [414, 171],
+  h3: [665, 209], h4: [736, 388], war: [401, 318], m1: [388, 255], m2: [490, 157],
+  m3: [558, 251], m4: [509, 216], m5: [575, 477], t1: [397, 473], t2: [542, 451],
+})
+const WAVE_3 = xy({
+  r1: [249, 537], r2: [282, 282], r3: [365, 184], r4: [399, 101], r5: [605, 68],
+  r6: [583, 275], r7: [725, 308], r8: [783, 480], h1: [268, 431], h2: [400, 160],
+  h3: [644, 212], h4: [743, 359], war: [422, 334], m1: [350, 273], m2: [438, 91],
+  m3: [585, 239], m4: [532, 235], m5: [602, 494], t1: [399, 433], t2: [557, 415],
+})
+const BUGS = [
+  [[346, 322], [638, 110], [476, 199], [683, 393], [824, 444], [609, 289], [574, 567]],
+  [[487, 62], [584, 163], [450, 397], [615, 394], [286, 364], [320, 170], [491, 630]],
+  [[437, 244], [491, 538], [517, 143], [788, 239], [233, 188], [215, 347], [701, 440]],
 ]
-const NEAR = { x: 335, y: 215 }
-const CLOSE = { x: 262, y: 238 }
-const name = (id) => tokens.find((t) => t.id === id).label
+BUGS.forEach((wave, w) => wave.forEach((_, i) => tokens.push({ id: `bug${w + 1}${i + 1}`, kind: 'bug', label: '' })))
+// The bugs still alive in wave `n`; that wave's seven swell on `part`.
+const bugs = (n, part) =>
+  Object.fromEntries(
+    BUGS.flatMap((wave, w) =>
+      w + 1 < n ? [] : wave.map(([x, y], i) => [`bug${w + 1}${i + 1}`, { x, y, part: 1, ...(w + 1 === n ? { blast: { r: 8, count: 4, times: 3, part } } : {}) }]),
+    ),
+  )
+
+// The right / wrong example in wave 2. Every guide shows its own people: [guides, does it right,
+// does it wrong]. The late one starts too late and is still inside the circle when it bursts.
+const EXAMPLES = [
+  [['all', 'ranged'], 'r5', 'r4'],
+  [['melee'], 'm3', 'm4'],
+  [['healer'], 'h1', 'h2'],
+  [['tank'], 't1', 't2'],
+]
+const late = (id) => {
+  const from = WAVE_1[id]
+  const [bx, by] = BUGS[1].reduce((a, b) => (Math.hypot(b[0] - from.x, b[1] - from.y) < Math.hypot(a[0] - from.x, a[1] - from.y) ? b : a))
+  const to = WAVE_2[id]
+  const len = Math.hypot(to.x - bx, to.y - by)
+  return { x: bx + ((to.x - bx) / len) * 58, y: by + ((to.y - by) / len) * 58 }
+}
+// The same positions, moving with line `part`.
+const parts = (where, part) => Object.fromEntries(Object.entries(where).map(([id, p]) => [id, { ...p, part }]))
+// Which way each group of puddles goes when she pulls them in.
+const PULL = [[752, 192], [238, 172], [430, 632], [620, 638]].map(([x, y], i) => {
+  const end = { x: BOSS.x + (x - BOSS.x) * 0.28, y: BOSS.y + (y - BOSS.y) * 0.28 }
+  return { id: `pull${i}`, type: 'line', arrow: true, color: '#a3e635', pts: [{ x, y }, end] }
+})
+const examples = Object.fromEntries(
+  EXAMPLES.flatMap(([guides, good, bad]) => [
+    [good, { ...WAVE_2[good], ex: { ...WAVE_2[good], in: guides, mark: 'good', note: 'Leaves right away' } }],
+    [bad, { ...WAVE_2[bad], ex: { ...late(bad), in: guides, mark: 'bad', wait: 1.6, note: 'Finishes a cast: too late' } }],
+  ]),
+)
 
 // Each text line plays on its own, so a line is about one group: whoever has the debuff
 // first, then melee, ranged and healers, tanks. Circles follow the line tagged with their role
@@ -129,85 +171,70 @@ const phases = [
         id: 'start',
         title: 'Starting positions',
         text:
-          '{r:tank} Hold the boss in the middle, facing **down**, and stand on {m:orange}. That side is close to the entrance.\n' +
-          '{r:melee} Behind and beside the boss, in the top part of the room.\n' +
-          '{r:ranged}{r:healer} Spread along the {m:green|green line}. Never come closer to the tanks than that line.\n' +
-          'Type **/range 8** in /s. {s:bloodlust} on pull.',
+          '{r:tank} Tanks go in first with {s:bloodlust}: hold her in the middle, facing **down**, and stand on {m:orange}.\n' +
+          '{r:melee} Behind and beside her, in the top part of the room.\n' +
+          '{r:ranged}{r:healer} Spread along the {m:green|green line}, never closer to the tanks than that. Type **/range 8** in /s.',
         pos: at(),
-        zones: [orange, blueZone, { ...spreadLine, part: 3 }],
+        zones: [orange, { ...blueZone, part: 1 }, { ...spreadLine, part: 3 }],
       },
       {
         id: 'rot',
         title: 'Rot: walk it to the edge',
         text:
-          'A few people get {s:rot} (the coloured circles). It hits everyone within 8 yards of them.\n' +
-          '{r:melee} M4 has it: walk out to the **edge of the room**, away from people.\n' +
-          '{r:ranged} R2 and R6 have it: step back to the edge behind you.\n' +
-          '{only:healer}{r:healer} You can get it too. H1 has it: walk to the edge, then come back to heal.\n' +
-          '{only:tank}{r:tank} Nothing changes for you: keep the boss still, facing down.\n' +
-          '{for:melee,ranged,healer} When the timer ends it **bursts**. Make sure nobody is inside your 8 yards. Nobody near you? Then there\'s no rush: pick a good spot first.',
+          '{for:all} A few people get {s:rot}. It hits everyone within **8 yards** of them.\n' +
+          '{r:melee} Melee with Rot: walk out to the **edge of the room**.\n' +
+          '{r:ranged} Ranged with Rot: step back to the edge behind you.\n' +
+          '{only:healer}{r:healer} You can get it too: walk to the edge, then come back to heal.\n' +
+          '{for:all} When the timer ends it **bursts**. Nobody may be inside your circle.',
         pos: at({
-          m4: { x: 720, y: 150, debuff: rot, part: 2, note: 'Rot: take it to the edge', blast: { r: 8, count: 3, part: 6 } },
-          r6: { x: 780, y: 205, debuff: rot, part: 3, blast: { r: 8, count: 3, part: 6 } },
-          r2: { x: 276, y: 140, debuff: rot, part: 3, note: 'Rot: away from everyone', blast: { r: 8, count: 3, part: 6 } },
-          h1: { x: 205, y: 212, debuff: rot, part: 4, note: 'Rot: take it to the edge', blast: { r: 8, count: 3, part: 6 } },
+          m4: { x: 722, y: 150, debuff: rot, part: 2, note: 'Rot: take it to the edge', blast: { r: 8, count: 3, part: 5 } },
+          r6: { x: 780, y: 205, debuff: rot, part: 3, blast: { r: 8, count: 3, part: 5 } },
+          r2: { x: 276, y: 140, debuff: rot, part: 3, note: 'Rot: away from everyone', blast: { r: 8, count: 3, part: 5 } },
+          h1: { debuff: undefined, ex: { x: 205, y: 212, in: ['healer'], debuff: rot, part: 4, note: 'Rot: take it to the edge', blast: { r: 8, count: 3, part: 5 } } },
         }),
         zones: [spreadLine, orange, blueZone],
       },
       {
         id: 'puddles',
-        title: 'Rot is gone: stack the puddles',
+        title: 'Stack the puddles',
         text:
-          'It leaves {s:infestedGround} where you stood. Put puddles **against each other**, not in a row along the wall: it leaves more room for the sleep phase.\n' +
-          '{r:melee} M4 walks straight back to the boss.\n' +
-          '{r:ranged} R2 and R6 go back to the line.\n' +
-          '{only:healer}{r:healer} H1 goes back to the line.',
-        pos: at({
-          m4: { part: 2, note: 'Back to the boss' },
-          r2: { part: 3, note: 'Back to the line' },
-          r6: { part: 3, note: 'Back to the line' },
-          h1: { part: 4, note: 'Back to the line' },
-        }),
-        zones: [spreadLine, orange, blueZone, ...puddles],
+          '{for:all} Rot leaves a puddle ({s:infestedGround}). Put puddles **against each other** at the edge, not in a row along the wall, then go back to your spot.',
+        pos: at({ m4: { part: 1, note: 'Back to the boss' }, r2: { part: 1, note: 'Back to the line' }, r6: { part: 1 }, h1: { part: 1 } }),
+        zones: [spreadLine, orange, blueZone, ...early],
       },
       {
         id: 'volatile',
         title: 'Volatile Rot: tank goes to dark blue',
         text:
-          '{for:all} {r:tank} T1 gets {s:volatileRot} and runs to {m:blue|dark blue} at the bottom.\n' +
-          '{only:tank}{r:tank} Use a cooldown for it, every time (for example {s:barkskin}, {s:ams} or {s:shieldWall}).\n' +
-          '{r:tank} T2 keeps the boss facing down.\n' +
-          '{for:melee,ranged,healer} Everyone else: stay where you are, away from the bottom. The farther you are, the less it hurts.',
+          '{for:all} {r:tank} One tank gets {s:volatileRot}: use a cooldown and run to {m:blue|dark blue}. The other tank keeps her facing down. Everyone else stays away from the bottom.',
         pos: at({
           t1: { x: 435, y: 624, debuff: debuff('volatileRot'), part: 1, note: 'Volatile Rot: drop it here' },
-          t2: { x: 498, y: 412, part: 3, note: 'Holds the boss' },
+          t2: { x: 498, y: 412, part: 1, note: 'Holds the boss' },
         }),
-        zones: [spreadLine, orange, blueZone, ...puddles],
+        zones: [spreadLine, orange, { ...blueZone, label: undefined }, ...early],
       },
       {
         id: 'breath',
-        title: 'Infested Breath: step out of the cone',
+        title: 'Tank comes back, then Infested Breath',
         text:
-          '{r:tank} T1 has dropped the puddles and goes back to the boss.\n' +
-          'She turns and aims {s:infestedBreath} at a **random player who isn\'t a tank**.\n' +
-          '{r:melee} In the cone? Step sideways, out of it.\n' +
-          '{r:ranged}{r:healer} In the cone? Out to the nearest side. If it isn\'t near you, stay on the line.\n' +
-          'Every hit gives you {s:infested} stacks. That\'s also why nobody stands near the tanks: a breath there ruins the next step.',
+          '{for:all} {r:tank} It leaves puddles down there. The tank goes back to the boss.\n' +
+          '{for:all} She turns and aims {s:infestedBreath} at a **random player who isn\'t a tank**.\n' +
+          '{for:melee,ranged,healer} In the cone? Step out to the nearest side. Every hit gives you {s:infested} stacks.',
         pos: at({
           boss: { dir: 217, part: 2 },
           t1: { part: 1, note: 'Back to the boss' },
           t2: { part: 1 },
           m1: { x: 437, y: 220, part: 3 },
           m2: { x: 476, y: 206, part: 3 },
-          r2: { x: 262, y: 268, part: 4, note: 'Out of the breath' },
-          r3: { x: 392, y: 118, part: 4 },
-          h2: { x: 440, y: 150, part: 4 },
+          r2: { x: 262, y: 268, part: 3, note: 'Out of the breath' },
+          r3: { x: 392, y: 118, part: 3 },
+          h2: { x: 440, y: 150, part: 3 },
         }),
         zones: [
           spreadLine,
           orange,
           { ...blueZone, label: undefined },
-          ...puddles,
+          ...early,
           ...tankPuddles,
           { id: 'cone', type: 'cone', ...BOSS, r: 335, dir: 217, spread: 26, color: spellColor('infestedBreath'), spell: 'infestedBreath', part: 2 },
         ],
@@ -216,74 +243,66 @@ const phases = [
         id: 'stack',
         title: 'Mind control: marked people stack first',
         text:
-          'The breath is over. Everyone at **10+** {s:infested} stacks (yellow here) gets mind-controlled in 2–3 seconds.\n' +
-          '{for:all} **They go first:** all of them stack on one spot, right in front of the tanks on {m:orange}.\n' +
+          '{for:all} **10+** {s:infested} stacks (yellow) means mind control in 2–3 seconds. **They go first:** all on one spot in front of the tanks.\n' +
           '{for:melee,ranged,healer} Just got {s:rot}? **Don\'t stack.** Go near {m:blue|dark blue}: out of the way, but not far.\n' +
           '{r:melee} Not marked? Now move in and stand **around** them.\n' +
-          '{r:ranged}{r:healer} Not marked? Come in and close the circle around them.\n' +
-          '{r:tank} Stay on {m:orange}, boss facing down. If it\'s covered in puddles, stand on clean floor and they stack in front of you there.\n' +
+          '{r:ranged}{r:healer} Not marked? Come in and close the circle.\n' +
           '{for:melee} The assigned {c:Warrior} lines up so one {s:shockwave} hits everyone marked with {s:infested}.',
         pos: at({
           ...around,
-          ...inMark({ debuff: debuff('infested'), part: 2 }),
-          h2: { ...slots[2], debuff: debuff('infested'), part: 2, note: '10+ stacks: stack here' },
+          ...inMark({ debuff: debuff('infested'), part: 1 }),
+          h2: { ...slots[2], debuff: debuff('infested'), part: 1, note: '10+ stacks: stack here' },
           boss: { part: 1 },
-          r7: { ...outside.r7, debuff: rot, part: 3 },
-          r8: { ...outside.r8, debuff: rot, part: 3, note: 'Rot: don\'t stack' },
-          war: { ...SHOCK, via: { x: 335, y: 370 }, part: 7, note: 'Lines up Shockwave' },
+          r7: { ...outside.r7, debuff: rot, part: 2 },
+          r8: { ...outside.r8, debuff: rot, part: 2, note: 'Rot: don\'t stack' },
+          war: { ...SHOCK, via: { x: 335, y: 370 }, part: 5, note: 'Lines up Shockwave' },
         }),
-        zones: [orange, { ...blueZone, label: undefined }, ...puddles, ...tankPuddles, ...breathGround, { ...mcZone, part: 2 }],
+        zones: [orange, { ...blueZone, label: undefined }, ...early, ...tankPuddles, ...breathGround, { ...mcZone, part: 1 }],
       },
       {
         id: 'shockwave',
         title: 'Stun them, then break them gently',
         text:
-          'The marked people are now mind-controlled ({s:infestedMind}, pink). If that\'s you: just before it lands, drop any passive armor you can (forms, stances).\n' +
-          '{for:all} The {c:Warrior} stuns everyone with {s:infestedMind} at once: {s:shockwave}. 3 seconds is all we need.\n' +
-          '{r:dps} Bring the pink ones down to **50%** and stop. No big burst on your own raiders.\n' +
-          '{only:healer}{r:healer} The pink ones have to drop to 50% to break free, so look after everyone else first.\n' +
-          '{only:tank}{r:tank} Keep the boss in place, facing down, until they\'re free.\n' +
-          '{for:ranged} R7 and R8: your {s:rot} runs out down here. Then step off the puddles.',
+          '{for:all} They\'re mind-controlled now ({s:infestedMind}, pink). The {c:Warrior} stuns all of them at once with {s:shockwave}.\n' +
+          '{for:all} {r:dps} bring them down to **50%** and stop, no big burst. {r:healer} look after everyone else first.\n' +
+          '{for:ranged} {s:rot} runs out down here. Then step off the puddles.',
         pos: at({
           ...around,
-          ...Object.fromEntries(MC.map((id, i) => [id, { ...slots[i], debuff: debuff('infestedMind'), part: 3 }])),
-          ...Object.fromEntries(['m2', 'm3', 'm4', 'm5', 'r1', 'r2', 'r4', 'r6'].map((id) => [id, { ...around[id], part: 3 }])),
-          war: { ...SHOCK, part: 2, note: 'Shockwave' },
-          r7: { x: 745, y: 535, part: 6, note: 'Off the puddles' },
-          r8: { x: 672, y: 530, part: 6 },
+          ...Object.fromEntries(MC.map((id, i) => [id, { ...slots[i], debuff: debuff('infestedMind'), part: 1 }])),
+          ...Object.fromEntries(['m2', 'm3', 'm4', 'm5', 'r1', 'r2', 'r4', 'r6'].map((id) => [id, { ...closer(id), part: 2 }])),
+          war: { ...SHOCK, part: 1, note: 'Shockwave' },
+          r7: { x: 745, y: 535, part: 3, note: 'Off the puddles' },
+          r8: { x: 665, y: 530, part: 3 },
         }),
         zones: [
           orange,
           { ...blueZone, label: undefined },
-          ...puddles,
+          ...early,
           ...tankPuddles,
           ...breathGround,
           mcZone,
-          ...lateRot.map((z) => ({ ...z, part: 6 })),
-          { id: 'wave', type: 'cone', ...SHOCK, r: 285, dir: 0, spread: 58, color: classColor('Warrior'), spell: 'shockwave', part: 2 },
+          ...lateRot.map((z) => ({ ...z, part: 3 })),
+          { id: 'wave', type: 'cone', ...SHOCK, r: 285, dir: 0, spread: 58, color: classColor('Warrior'), spell: 'shockwave', part: 1 },
         ],
       },
       {
         id: 'nowarrior',
         title: 'What if the Warrior is mind-controlled?',
         text:
-          'Same moment, but this time the {c:Warrior} is one of the marked people, so there\'s no {s:shockwave}.\n' +
-          '{for:all} Any other **AoE stun or CC** works. Here a {c:Mage} puts {s:ringOfFrost} on everyone with {s:infestedMind}.\n' +
-          'Also good: {s:legSweep}, {s:chaosNova}, {s:shadowfury}. Have one ready if your class has it.\n' +
-          '{r:dps} Then the same as before: down to **50%** and stop.',
+          '{for:all} This time the {c:Warrior} is one of the marked people, so there\'s no {s:shockwave}.\n' +
+          '{for:all} Any other **AoE stun** works: here a {c:Mage} uses {s:ringOfFrost}. {s:legSweep}, {s:chaosNova} and {s:shadowfury} are good too.',
         pos: at({
           ...around,
-          ...Object.fromEntries(MC.map((id, i) => [id, { ...slots[i], debuff: debuff('infestedMind'), part: 4 }])),
-          ...Object.fromEntries(['m2', 'm3', 'm4', 'm5', 'r1', 'r2', 'r6'].map((id) => [id, { ...around[id], part: 4 }])),
+          ...inMark({ debuff: debuff('infestedMind'), part: 1 }),
           war: { ...MARK, debuff: debuff('infestedMind'), part: 1, note: 'Warrior is mind-controlled' },
           r4: { ...around.r4, part: 2, note: 'Mage: Ring of Frost' },
           r7: { x: 745, y: 535 },
-          r8: { x: 672, y: 530 },
+          r8: { x: 665, y: 530 },
         }),
         zones: [
           orange,
           { ...blueZone, label: undefined },
-          ...puddles,
+          ...early,
           ...tankPuddles,
           ...breathGround,
           ...lateRot,
@@ -295,13 +314,20 @@ const phases = [
         id: 'back',
         title: 'Spread again and repeat',
         text:
-          'The next {s:rot} is coming, so spread out at once.\n' +
-          '{r:melee} Back around the boss.\n' +
-          '{r:ranged}{r:healer} Back to the {m:green|green line}.\n' +
-          '{r:tank} Stay on {m:orange}, boss facing down.\n' +
-          'There are **2 breaths** before each sleep phase, so you do the breath, the stack and the stun twice.',
+          '{for:all} Free again? Straight back to your spots, the next {s:rot} is coming.\n' +
+          '{for:all} All of it happens **twice** before she falls asleep. By then there are around **15 puddles** ({s:infestedGround}).',
         pos: at({ r2: { x: 262, y: 268 } }),
-        zones: [{ ...spreadLine, part: 3 }, orange, { ...blueZone, label: undefined }, ...puddles, ...tankPuddles, ...breathGround, ...lateRot],
+        zones: [
+          { ...spreadLine, part: 1 },
+          orange,
+          { ...blueZone, label: undefined },
+          ...early,
+          { ...healerPuddle, id: 'g6b', part: 2 },
+          ...tankPuddles,
+          ...breathGround,
+          ...lateRot,
+          ...later.map((z) => ({ ...z, part: 2 })),
+        ],
       },
     ],
   },
@@ -311,78 +337,50 @@ const phases = [
     steps: [
       {
         id: 'collapse',
-        title: 'She falls asleep: get off the puddles',
+        title: 'She falls asleep: get off the paths',
         text:
-          'At 0 energy she collapses ({s:heartOfSwarm}) and the insects in the puddles start to swell. **Get to clear floor.** This is where well-stacked puddles pay off.\n' +
-          '{r:melee} Spread around her, away from every puddle.\n' +
-          '{r:ranged}{r:healer} Find clear floor further out.\n' +
-          '{r:tank} You too: move off to clear floor.\n' +
-          'Use your defensives here; you don\'t need them for anything else.',
-        pos: at({ ...SAFE, r3: { ...SAFE.r3, note: 'Off the puddles' }, r6: { ...SAFE.r6, note: 'Clear floor' } }),
-        zones: [...puddles, ...tankPuddles, ...breathGround, ...lateRot],
+          '{for:all} At 0 energy she falls asleep ({s:heartOfSwarm}) and **pulls every puddle in to her**. Don\'t stand between a puddle and the boss.',
+        pos: at(OFF_PATH),
+        zones: [...beforeSleep, ...PULL],
       },
       {
-        id: 'dodge',
-        title: 'Dodge the bursts',
-        text:
-          'An insect that is about to burst swells up. The **red circle** is how far it reaches.\n' +
-          '{r:melee} Move to the nearest clear spot.\n' +
-          '{r:ranged}{r:healer} Keep out of the red, and keep moving.\n' +
-          '{r:tank} Same for you.\n' +
-          'Then they **burst**. Nobody inside means nobody gets hit.',
-        pos: at({ ...DODGED, r3: { ...DODGED.r3, note: 'Away from the red' } }),
-        zones: [
-          ...puddles,
-          ...tankPuddles,
-          ...breathGround,
-          ...lateRot,
-          swollen('burst0', 748, 178, 92, { blast: { ...dodge, part: 5 } }),
-          swollen('burst1', 284, 176, 88, { blast: { ...dodge, part: 5 } }),
-          swollen('burst2', 438, 625, 88, { blast: { ...dodge, part: 5 } }),
-          swollen('burst3', 636, 628, 88, { blast: { ...dodge, part: 5 } }),
-        ],
+        id: 'absorb',
+        title: 'The puddles slide in',
+        text: '{for:all} They all slide to her and disappear. Let them pass, don\'t cross in front of one.',
+        pos: at(OFF_PATH),
+        zones: beforeSleep.map((z) => ({ ...z, x: BOSS.x, y: BOSS.y, rx: 8, ry: 8, label: undefined, spell: undefined, part: 1 })),
       },
       {
-        id: 'close',
-        title: 'Example: a bug swells next to you',
+        id: 'bugs',
+        title: 'Bugs all around the room',
         text:
-          'Another insect starts to swell.\n' +
-          PAIRS.map(([who, good, bad, tag]) => `{only:${who}}{r:${tag}} ${name(good)} and ${name(bad)} are standing too close to it. What now?`).join('\n'),
-        pos: at({
-          ...DODGED,
-          ...Object.fromEntries(PAIRS.flatMap(([, good, bad], i) => [[good, { ...NEAR, part: i + 2 }], [bad, { ...CLOSE, part: i + 2 }]])),
-        }),
-        zones: [...puddles, ...tankPuddles, ...breathGround, ...lateRot, swollen('bug', 284, 176, 88)],
+          '{for:all} Bugs crawl out **all around the room**. You can\'t kill them.\n' +
+          '{for:all} Several swell at once. The red circle is how far they reach (**8 yards**): get out before the countdown ends. Each one bursts **3 times**, so don\'t walk back in.',
+        pos: at({ ...parts(WAVE_1, 2), ...bugs(1, 2) }),
+        zones: [],
       },
       {
         id: 'example',
-        title: 'Example: right and wrong',
-        text: [
-          ...PAIRS.map(([who, good, , tag]) => `{only:${who}}{r:${tag}} **Right:** ${name(good)} sees it swell and leaves the red circle right away.`),
-          ...PAIRS.map(([who, , bad, tag]) => `{only:${who}}{r:${tag}} **Wrong:** ${name(bad)} stays to finish a cast or a hit, and gets caught in the burst.`),
-          'Every hit adds {s:infested} stacks. **Survival is priority #1**, damage comes second.',
-        ].join('\n'),
-        pos: at({
-          ...DODGED,
-          ...Object.fromEntries(
-            PAIRS.flatMap(([, good, bad], i) => [
-              [good, { x: 372, y: 288, part: i + 1, mark: 'good', note: 'Out in time' }],
-              [bad, { ...CLOSE, part: i + 5, mark: 'bad', note: 'Too close!' }],
-            ]),
-          ),
-        }),
-        zones: [...puddles, ...tankPuddles, ...breathGround, ...lateRot, swollen('bug', 284, 176, 88, { blast: { count: 3, part: 5 } })],
+        title: 'In time, and too late',
+        text: '{for:all} The next ones swell. One player leaves right away and is fine. The other finishes a cast first, starts too late and **gets hit**.',
+        pos: at({ ...WAVE_2, ...examples, ...bugs(2, 1) }),
+        zones: [],
+      },
+      {
+        id: 'last',
+        title: 'Keep moving until she wakes up',
+        text: '{for:all} And again. Every hit adds {s:infested} stacks, so **survival comes first** and damage second. Use your defensives here.',
+        pos: at({ ...WAVE_3, ...bugs(3, 1) }),
+        zones: [],
       },
       {
         id: 'wake',
         title: 'She wakes up: back to the start',
         text:
-          '{r:tank} Pick her up and face her **down** again.\n' +
-          '{r:melee} Back around the boss.\n' +
-          '{r:ranged}{r:healer} Back to the {m:green|green line}.\n' +
-          'Phase 1 starts over, with less clean floor each time.',
-        pos: at({ t1: { note: 'Pick her up' }, r8: { note: 'Back to the line' } }),
-        zones: [{ ...spreadLine, part: 3 }, orange, blueZone, ...puddles, ...tankPuddles, ...breathGround, ...lateRot],
+          '{for:all} {r:tank} Pick her up and face her **down** again.\n' +
+          '{for:all} Everyone else goes back to their spots and phase 1 starts over.',
+        pos: at({ ...parts(home, 2), boss: {}, t1: { part: 1, note: 'Pick her up' }, t2: { part: 1 }, r8: { part: 2, note: 'Back to the line' } }),
+        zones: [{ ...spreadLine, part: 2 }, orange, blueZone],
       },
     ],
   },

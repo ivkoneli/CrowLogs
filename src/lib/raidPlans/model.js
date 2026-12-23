@@ -14,7 +14,7 @@
 // step = {
 //   id, title, text,                                       text uses the guide markup, one line per row
 //   pos:   { [tokenId]: { x, y, dir?, via?, debuff?, note?, part?,
-//                         blast?, mark? } }              no pos = not on the stage
+//                         blast?, mark?, wait?, ex? } }   no pos = not on the stage
 //   zones: [{ id, type, color, label?, spell?, part?, blast?, role?, … }] role = only in that guide
 //                                                          ellipse/rect: x y rx ry rot
 // }                                                        cone: x y r dir spread · line: pts arrow
@@ -24,6 +24,11 @@
 // `blast` { r (yards), count, part } counts down over the circle and explodes, and a zone's
 // { count, part } over the zone; `mark` 'good' | 'bad' shows a right or wrong example; `cls` is a
 // class, shown in its colour when a line names it ({c:Warrior});
+// `wait` = seconds before it starts moving (someone who reacts too late); `ex` = { in: [roles],
+// …the same fields } replaces those fields in those guides only ('all' = the everyone guide), so
+// each guide can show its own people as the example. A `bug` swells and bursts: its countdown
+// runs while people move (`blast.times` bursts in a row), everyone else's starts after the walk.
+// A zone that stands somewhere else than one step earlier slides there.
 // `note` is the few words shown beside it (why it moves). Angles are degrees, 0 = right, 90 = down.
 
 export const STAGE_W = 1000
@@ -33,12 +38,15 @@ export const YARD = 9
 export const KINDS = {
   boss: { label: 'Boss', short: '', color: '#ff4d4d', size: 46 },
   add: { label: 'Add', short: 'A', color: '#f59e0b', size: 22 },
+  bug: { label: 'Bug', short: '', color: '#f43f5e', size: 10 },
   tank: { label: 'Tank', short: 'T', color: '#4aa3ff', size: 15 },
   healer: { label: 'Healer', short: 'H', color: '#3ddc84', size: 15 },
   melee: { label: 'Melee', short: 'M', color: '#ff7a59', size: 15 },
   ranged: { label: 'Ranged', short: 'R', color: '#c58cff', size: 15 },
   dps: { label: 'DPS', short: 'D', color: '#ff5d73', size: 15 },
 }
+
+export const isRaider = (kind) => !['boss', 'add', 'bug'].includes(kind)
 
 export const SWATCHES = ['#a3e635', '#facc15', '#fb923c', '#f43f5e', '#e879f9', '#a78bfa', '#38bdf8', '#2dd4bf', '#f8fafc']
 const SPELL_COLORS = {
@@ -128,8 +136,9 @@ export function planFor(plan, role) {
     }
     const pos = {}
     for (const token of next.tokens) {
-      const p = step.pos[token.id]
-      if (!p) continue
+      const { ex, ...own } = step.pos[token.id] || {}
+      if (!step.pos[token.id]) continue
+      const p = ex?.in.includes(role || 'all') ? { ...own, ...ex, in: undefined } : own
       const to = place(partOf(step, token))
       if (!to) {
         const old = prev?.pos[token.id]
@@ -137,10 +146,10 @@ export function planFor(plan, role) {
         continue
       }
       const q = { ...p, ...to, picked: !!p.part && !to.quiet }
-      if (to.quiet) for (const k of ['note', 'mark', 'blast']) delete q[k]
+      if (to.quiet) for (const k of ['note', 'mark', 'wait']) delete q[k]
       if (q.blast) {
         const b = place(Math.min(q.blast.part || p.part || 1, partCount(step)))
-        if (b && !b.quiet) q.blast = { ...q.blast, part: b.part }
+        if (b && !b.quiet && (q.blast.part || !to.quiet)) q.blast = { ...q.blast, part: b.part }
         else delete q.blast
       }
       pos[token.id] = q
@@ -164,20 +173,70 @@ const zonePart = (step, zone) => Math.min(zone.part || 1, partCount(step))
 
 const progress = (n, part, t) => (n < part ? 1 : n > part ? 0 : t)
 
-// What the stage shows while `part` of step `to` is playing (`t` 0…1), coming from the step
-// before it. Without a part: the finished step with every note, as the editor shows it.
+// Before the first step the raid stands at the entrance, so the guide opens with them running in.
+export function startOf(plan) {
+  const door = plan.arena.entrance
+  if (!door) return null
+  const { step } = flatSteps(plan)[0]
+  const pos = {}
+  for (const token of plan.tokens) {
+    const p = step.pos[token.id]
+    if (p) pos[token.id] = isRaider(token.kind) ? { ...door, enter: true } : p
+  }
+  return { pos, zones: [] }
+}
+
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
+const FADE_MS = 500
+const SLIDE_MS = 3000
+const slides = (a, b) => !!a && b.type !== 'line' && Math.hypot(a.x - b.x, a.y - b.y) > 5
+
+// When everything in a part starts and how long it takes: longer walks take longer, and people
+// set off one after another instead of all in the same instant. id → { delay, dur }.
+function schedule(plan, from, step, part) {
+  const out = new Map()
+  let n = 0
+  for (const token of plan.tokens) {
+    const [a, b] = [from?.pos[token.id], step.pos[token.id]]
+    if (!b || partOf(step, token) !== part) continue
+    const d = a ? Math.hypot(a.x - b.x, a.y - b.y) : 0
+    const wait = (b.wait || 0) * 1000
+    if (!a) out.set(token.id, { delay: isRaider(token.kind) ? 0 : (n++ % 12) * 45, dur: FADE_MS })
+    else if (d > 2) out.set(token.id, { delay: wait || Math.min(n++ * 35, 350), dur: wait ? 850 : clamp(700 + d * 2.6, 850, 1900) })
+    else if (a.dir !== b.dir) out.set(token.id, { delay: 0, dur: 900 })
+  }
+  for (const z of step.zones) {
+    if (zonePart(step, z) !== part) continue
+    const a = from?.zones.find((o) => o.id === z.id)
+    if (slides(a, z)) out.set(z.id, { delay: 0, dur: SLIDE_MS })
+  }
+  return out
+}
+
+// How far each circle and zone is (0…1), `ms` into a part. Goes to frameAt as its `t`.
+export function clockAt(plan, from, step, part, ms) {
+  const plans = schedule(plan, from, step, part)
+  return (id) => {
+    const { delay, dur } = plans.get(id) || { delay: 0, dur: FADE_MS }
+    return ease(clamp((ms - delay) / dur, 0, 1))
+  }
+}
+
+// What the stage shows while `part` of step `to` is playing (`t` 0…1, or clockAt for each circle's
+// own pace), coming from the step before it. Without a part: the finished step with every note, as the editor shows it.
 export function frameAt(plan, from, to, part = Infinity, t = 1) {
+  const now = typeof t === 'function' ? t : () => t
   const tokens = []
   for (const token of plan.tokens) {
     const b = to.pos[token.id]
     const a = from?.pos[token.id]
     if (!b) {
-      const p = progress(1, part, t)
+      const p = progress(1, part, now(token.id))
       if (a && p < 1) tokens.push({ token, ...a, note: undefined, op: 1 - p })
       continue
     }
     const n = partOf(to, token)
-    const p = from ? progress(n, part, t) : 1
+    const p = from ? progress(n, part, now(token.id)) : 1
     const note = part === Infinity || n === part ? b.note : undefined
     if (!a) {
       if (p > 0) tokens.push({ token, ...b, note, op: p })
@@ -185,15 +244,19 @@ export function frameAt(plan, from, to, part = Infinity, t = 1) {
     }
     const dir = a.dir != null && b.dir != null && p < 1 ? lerpAngle(a.dir, b.dir, p) : b.dir
     // The debuff shows from the first line on: people get it first, then they move.
-    tokens.push({ token, ...(p < 1 ? quad(a, b.via, b, p) : { x: b.x, y: b.y }), dir, debuff: b.debuff, note, mark: n <= part ? b.mark : undefined, op: 1 })
+    tokens.push({ token, ...(p < 1 ? quad(a, b.via, b, p) : { x: b.x, y: b.y }), dir, debuff: b.debuff, note, mark: n <= part ? b.mark : undefined, op: a.enter ? Math.min(1, p * 6) : 1 })
   }
-  const had = new Set((from?.zones || []).map((z) => z.id))
+  const had = new Map((from?.zones || []).map((z) => [z.id, z]))
   const zones = []
   for (const zone of to.zones) {
-    const op = had.has(zone.id) ? 1 : progress(zonePart(to, zone), part, t)
-    if (op > 0) zones.push({ zone, op })
+    const a = had.get(zone.id)
+    const p = progress(zonePart(to, zone), part, now(zone.id))
+    if (slides(a, zone) && p < 1) {
+      const mix = (k) => a[k] + (zone[k] - a[k]) * p
+      zones.push({ zone: { ...zone, x: mix('x'), y: mix('y'), ...(zone.type === 'cone' ? {} : { rx: mix('rx'), ry: mix('ry') }) }, op: 1 })
+    } else if (a || p > 0) zones.push({ zone, op: a ? 1 : p })
   }
-  const gone = 1 - progress(1, part, t)
+  const gone = 1 - progress(1, part, now(''))
   if (from && gone > 0) {
     const has = new Set(to.zones.map((z) => z.id))
     for (const zone of from.zones) if (!has.has(zone.id)) zones.push({ zone, op: gone })
@@ -227,12 +290,15 @@ export function focusOf(plan, from, to, part, role = null) {
     const list = here.filter(fn).map((tk) => tk.id)
     return list.length ? new Set(list) : null
   }
+  // Bugs bursting: everyone is dodging, and so are the bugs that burst.
+  if (blastsIn(plan, to, part).some((b) => b.live)) return ids((tk) => isRaider(tk.kind) || to.pos[tk.id].blast?.part === part)
   const line = lines(to)[part - 1] || ''
+  const appears = (tk) => !isRaider(tk.kind) && from && !from.pos[tk.id] && partOf(to, tk) === part
   const moves = new Set(pathsBetween(plan, from, to, part).map((p) => p.token.id))
   const got = (tk) => to.pos[tk.id].debuff && to.pos[tk.id].debuff.spell !== from?.pos[tk.id]?.debuff?.spell
   const has = (tk) => to.pos[tk.id].debuff && line.includes(`{s:${to.pos[tk.id].debuff.spell}`)
   const main =
-    ids((tk) => moves.has(tk.id) || (to.pos[tk.id].picked && to.pos[tk.id].part === part) || to.pos[tk.id].blast?.part === part) ||
+    ids((tk) => moves.has(tk.id) || appears(tk) || (to.pos[tk.id].picked && to.pos[tk.id].part === part) || to.pos[tk.id].blast?.part === part) ||
     ids((tk) => line.includes(`{r:${tk.kind}}`) || (line.includes('{r:dps}') && isDps(tk.kind))) ||
     (part === 1 && (ids((tk) => got(tk) && has(tk)) || ids(got))) ||
     (role && ids((tk) => tk.kind === role))
@@ -245,11 +311,11 @@ export function focusOf(plan, from, to, part, role = null) {
 // (a zone whose id is that colour).
 export function litZones(from, to, part) {
   const line = lines(to)[part - 1] || ''
-  const had = new Set((from?.zones || []).map((z) => z.id))
+  const had = new Map((from?.zones || []).map((z) => [z.id, z]))
   const named = (k) => new RegExp(`\\{[sm]:${k}[|}]`).test(line)
   return new Set(
     to.zones
-      .filter((z) => (!z.quiet && !had.has(z.id) && zonePart(to, z) === part && (part > 1 || z.part > 1 || from)) || z.blast?.part === part || named(z.id) || (z.spell && named(z.spell)))
+      .filter((z) => (!z.quiet && (!had.has(z.id) || slides(had.get(z.id), z)) && zonePart(to, z) === part && (part > 1 || z.part > 1 || from)) || z.blast?.part === part || named(z.id) || (z.spell && named(z.spell)))
       .map((z) => z.id),
   )
 }
@@ -264,40 +330,41 @@ const blastsIn = (plan, step, part) => {
   const out = []
   for (const token of plan.tokens) {
     const p = step.pos[token.id]
-    if (p?.blast?.part === part)
-      out.push({ id: token.id, x: p.x, y: p.y, rx: p.blast.r * px, ry: p.blast.r * px, rot: 0, top: token.size + 24, color: p.debuff?.color || SWATCHES[0], count: p.blast.count, yards: p.blast.r })
+    if (p?.blast?.part !== part) continue
+    const bug = token.kind === 'bug'
+    out.push({ id: token.id, x: p.x, y: p.y, rx: p.blast.r * px, ry: p.blast.r * px, rot: 0, top: token.size + 24, color: p.debuff?.color || (bug ? KINDS.bug.color : SWATCHES[0]), count: p.blast.count, times: p.blast.times || 1, yards: p.blast.r, live: bug })
   }
   for (const z of step.zones)
-    if (z.blast?.part === part && z.type === 'ellipse') out.push({ id: z.id, x: z.x, y: z.y, rx: z.rx, ry: z.ry, rot: z.rot, top: 0, color: z.color, count: z.blast.count })
+    if (z.blast?.part === part && z.type === 'ellipse') out.push({ id: z.id, x: z.x, y: z.y, rx: z.rx, ry: z.ry, rot: z.rot, top: 0, color: z.color, count: z.blast.count, times: z.blast.times || 1 })
   return out
 }
 
-// How long a part takes: the walking, then its countdown and explosion.
-export function partTime(plan, from, step, part, move) {
+// How long a part takes: the walking, then its countdown and explosion (a bug's runs meanwhile).
+export function partTime(plan, from, step, part) {
   const blasts = blastsIn(plan, step, part)
-  const walks = plan.tokens.some((tk) => {
-    const [a, b] = [from?.pos[tk.id], step.pos[tk.id]]
-    return a && b && b.part === part && Math.hypot(a.x - b.x, a.y - b.y) > 2
-  })
-  const first = walks || !blasts.length ? move : 250
-  return { move: first, total: first + (blasts.length ? Math.max(...blasts.map((b) => b.count)) * COUNT_MS + BOOM_MS : 0) }
+  let move = blasts.length ? 250 : FADE_MS
+  for (const { delay, dur } of schedule(plan, from, step, part).values()) move = Math.max(move, delay + dur)
+  const total = Math.max(move, ...blasts.map((b) => (b.live ? 0 : move) + b.count * COUNT_MS + b.times * BOOM_MS))
+  return { move, total }
 }
 
-// The countdowns `ms` after the walking ended, and everyone caught in an explosion so far.
-export function blastsAt(plan, step, part, ms) {
+// The countdowns `ms` into the part, and everyone caught in an explosion so far.
+export function blastsAt(plan, from, step, part, ms) {
   const hit = new Set()
+  const { move } = partTime(plan, from, step, part)
   const blasts = blastsIn(plan, step, part).map((b) => {
-    const left = b.count - ms / COUNT_MS
-    const boom = clamp((ms - b.count * COUNT_MS) / BOOM_MS, 0, 1)
-    if (boom > 0.25)
+    const gone = Math.max(0, ms - (b.live ? 0 : move))
+    const since = (gone - b.count * COUNT_MS) / BOOM_MS // 0 = the first burst, 1 = the second…
+    const boom = since <= 0 ? 0 : since >= b.times ? 1 : since % 1 || 0.001
+    if (since > 0.25)
       for (const tk of plan.tokens) {
         const p = step.pos[tk.id]
-        if (!p || tk.id === b.id || tk.kind === 'boss' || tk.kind === 'add') continue
+        if (!p || tk.id === b.id || !isRaider(tk.kind)) continue
         const a = (-b.rot * Math.PI) / 180
         const [dx, dy] = [p.x - b.x, p.y - b.y]
         if (Math.hypot((dx * Math.cos(a) - dy * Math.sin(a)) / b.rx, (dx * Math.sin(a) + dy * Math.cos(a)) / b.ry) <= 1) hit.add(tk.id)
       }
-    return { ...b, left: ms < 0 ? b.count : left, boom }
+    return { ...b, left: Math.max(0, b.count - gone / COUNT_MS), boom }
   })
   return { blasts, hit }
 }
@@ -338,7 +405,7 @@ const cleanMap = (m) => ({
 })
 
 const cleanPart = (v) => Math.round(num(v, 1, 40, 1))
-const cleanBlast = (b) => ({ r: num(b.r, 1, 60, BLAST.r), count: Math.round(num(b.count, 0, 9, BLAST.count)), ...(b.part ? { part: cleanPart(b.part) } : {}) })
+const cleanBlast = (b) => ({ r: num(b.r, 1, 60, BLAST.r), count: Math.round(num(b.count, 0, 9, BLAST.count)), ...(b.times > 1 ? { times: Math.round(num(b.times, 1, 5, 1)) } : {}), ...(b.part ? { part: cleanPart(b.part) } : {}) })
 
 function cleanZone(z) {
   const base = { id: str(z.id, 40) || newId('z'), type: z.type, color: color(z.color) }
@@ -357,6 +424,22 @@ function cleanZone(z) {
     return { ...base, ...point(z), rx: num(z.rx, 6, 800, 40), ry: num(z.ry, 6, 800, 40), rot: num(z.rot, -720, 720, 0) }
   return null
 }
+
+function cleanPos(q) {
+  const p = point(q)
+  if (Number.isFinite(q.dir)) p.dir = round(q.dir)
+  if (q.via) p.via = point(q.via)
+  if (q.part) p.part = cleanPart(q.part)
+  if (q.wait > 0) p.wait = num(q.wait, 0, 9, 0)
+  if (q.blast) p.blast = cleanBlast(q.blast)
+  if (q.mark === 'good' || q.mark === 'bad') p.mark = q.mark
+  if (q.note) p.note = str(q.note, 60)
+  if (q.debuff) p.debuff = { spell: str(q.debuff.spell, 40), color: color(q.debuff.color) }
+  return p
+}
+
+// What happens at one moment only, so a copied step starts without it.
+export const MOMENT = ['via', 'note', 'part', 'blast', 'mark', 'wait', 'ex']
 
 // Whatever comes from the database or a local draft goes through here, so a broken or
 // hand-edited plan can't crash the guide page. Returns null when it isn't a plan at all.
@@ -383,14 +466,9 @@ export function normalizePlan(raw) {
         for (const t of tokens) {
           const q = s.pos?.[t.id]
           if (!q) continue
-          pos[t.id] = point(q)
-          if (Number.isFinite(q.dir)) pos[t.id].dir = round(q.dir)
-          if (q.via) pos[t.id].via = point(q.via)
-          if (q.part) pos[t.id].part = cleanPart(q.part)
-          if (q.blast) pos[t.id].blast = cleanBlast(q.blast)
-          if (q.mark === 'good' || q.mark === 'bad') pos[t.id].mark = q.mark
-          if (q.note) pos[t.id].note = str(q.note, 60)
-          if (q.debuff) pos[t.id].debuff = { spell: str(q.debuff.spell, 40), color: color(q.debuff.color) }
+          pos[t.id] = cleanPos(q)
+          const roles = Array.isArray(q.ex?.in) ? q.ex.in.filter((r) => r === 'all' || (KINDS[r] && isRaider(r))) : []
+          if (roles.length) pos[t.id].ex = { ...cleanPos(q.ex), in: roles }
         }
         return {
           id: str(s.id, 40) || newId('s'),

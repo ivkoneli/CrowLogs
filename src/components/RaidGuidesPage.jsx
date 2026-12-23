@@ -358,8 +358,8 @@ export default function RaidGuidesPage({ boss, onSelectGuide }) {
           </div>
         </section>
 
-        <div className="rg-filter" role="group" aria-label="Highlight lines for a role">
-          <span className="rg-filter-label">Highlight for</span>
+        <div className="rg-filter" role="group" aria-label="Whose guide">
+          <span className="rg-filter-label">Guide for</span>
           {FILTERS.map((f) => (
             <button
               key={f.label}
@@ -373,12 +373,12 @@ export default function RaidGuidesPage({ boss, onSelectGuide }) {
           ))}
         </div>
 
+        <RaidPlan key={guide.slug} guide={guide} role={filter} roles={FILTERS} setRole={setFilter} renderText={renderText} />
+
         <section className="rg-card rg-specifics">
           <h3>Key notes</h3>
           <GuideList items={guide.specifics} filter={filter} />
         </section>
-
-        <RaidPlan key={guide.slug} guide={guide} role={filter} roles={FILTERS} setRole={setFilter} renderText={renderText} />
 
         <section className="rg-card">
           <div className="rg-figure-head">

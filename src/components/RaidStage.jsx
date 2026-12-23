@@ -1,7 +1,7 @@
 import { forwardRef, useId } from 'react'
 import { SPELLS, mapUrl, portraitUrl, spellIconUrl } from '../lib/raidGuides.js'
 import { classColor } from '../lib/classes.js'
-import { DEFAULT_MAP, KINDS, STAGE_H, STAGE_W, clamp } from '../lib/raidPlans/model.js'
+import { DEFAULT_MAP, KINDS, STAGE_H, STAGE_W, clamp, isRaider } from '../lib/raidPlans/model.js'
 
 const rad = (deg) => (deg * Math.PI) / 180
 
@@ -62,6 +62,31 @@ function ZoneTag({ z }) {
         <text y={spell ? 24 : 5} textAnchor="middle">
           {text}
         </text>
+      )}
+    </g>
+  )
+}
+
+// An insect: small while it crawls, fatter and redder the closer it is to bursting.
+function Bug({ x, y, op, swell, selected, part, id }) {
+  const k = 1 + swell * 0.9
+  return (
+    <g className={`rp-token rp-bug ${swell ? 'swollen' : ''}`} transform={`translate(${x} ${y})`} opacity={op} data-token={id}>
+      <title>Bug</title>
+      <circle className="rp-bug-hit" r="14" />
+      {selected && <circle className="rp-sel" r="17" />}
+      <g transform={`scale(${k})`}>
+        <path className="legs" d="M -8 -6 L 8 6 M -8 6 L 8 -6 M -9 0 L 9 0" />
+        <ellipse className="shell" rx="4.6" ry="6.6" />
+        <circle className="head" cy="-7" r="2.6" />
+      </g>
+      {part && (
+        <g className="rp-part-tag" transform="translate(-10 10)">
+          <circle r="8" />
+          <text textAnchor="middle" dy="0.35em">
+            {part}
+          </text>
+        </g>
       )}
     </g>
   )
@@ -223,7 +248,7 @@ function Path({ p, dim }) {
 }
 
 function isDim(kind, filter) {
-  if (!filter || kind === filter || kind === 'boss' || kind === 'add') return false
+  if (!filter || kind === filter || !isRaider(kind)) return false
   return !(kind === 'dps' && (filter === 'melee' || filter === 'ranged'))
 }
 
@@ -241,12 +266,16 @@ const RaidStage = forwardRef(function RaidStage(
   const map = arena.map || DEFAULT_MAP
   const viewBox = `${(STAGE_W - w) / 2} 0 ${w} ${STAGE_H}`
   const inFocus = (f) => !focus || focus.has(f.token.id) || !!blasts?.hit.has(f.token.id)
+  const swell = new Map(blasts?.blasts.map((b) => [b.id, b.boom ? 1 : b.count ? 1 - b.left / b.count : 1]))
   // Drawn twice: who the part is about above the dark layer, everyone else below it.
   const layer = (front) => (
     <g>
       {frame.tokens.map(
         (f) =>
-          inFocus(f) === front && (
+          inFocus(f) === front &&
+          (f.token.kind === 'bug' ? (
+            <Bug key={f.token.id} id={f.token.id} x={f.x} y={f.y} op={f.op} swell={swell.get(f.token.id) || 0} selected={selection?.has(f.token.id)} part={parts?.get(f.token.id)} />
+          ) : (
             <Token
               key={f.token.id}
               f={f}
@@ -259,7 +288,7 @@ const RaidStage = forwardRef(function RaidStage(
               crowded={!!f.debuff && frame.tokens.some((o) => o !== f && Math.hypot(o.x - f.x, o.y - f.y) < 46)}
               mine={!!role && f.token.kind === role}
             />
-          ),
+          )),
       )}
     </g>
   )
@@ -291,7 +320,7 @@ const RaidStage = forwardRef(function RaidStage(
       {arena.entrance && <Entrance {...arena.entrance} />}
       {frame.zones.map((z) => !lit?.has(z.zone.id) && drawZone(z))}
       {layer(false)}
-      {focus && <rect className="rp-veil" x="0" y="0" width={STAGE_W} height={STAGE_H} />}
+      <rect className={`rp-veil ${focus ? 'on' : ''}`} x={-STAGE_W} y="0" width={STAGE_W * 3} height={STAGE_H} />
       {frame.zones.map((z) => lit?.has(z.zone.id) && drawZone(z))}
       {blasts?.blasts.map((b) => <Blast key={b.id} b={{ ...b, top: 0, count: 0 }} />)}
       {paths.map((p) => (

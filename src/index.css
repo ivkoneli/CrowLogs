@@ -7519,7 +7519,7 @@ html.festive .gift-confetti i:nth-child(3n) {
 }
 .rp-sk-stage {
   width: 100%;
-  aspect-ratio: 1000 / 560;
+  height: clamp(300px, 46vh, 460px);
 }
 /* Update profile: what's being refetched pulses until the armory answers. */
 .is-updating .page-head h2,
