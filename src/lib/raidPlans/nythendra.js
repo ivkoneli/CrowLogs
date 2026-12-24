@@ -337,8 +337,8 @@ const phases = [
 ]
 
 // The notes put orange "very close to the entrance", so the entrance is at the bottom of
-// the drawing. On the in-game map (north up) it's the passage at the top right (the swirl on
-// the left is a portal), so the map is turned to match.
-const arena = { shape: 'ellipse', rx: 358, ry: 337, yard: 9, entrance: { x: 500, y: 696 }, map: { x: 475, y: 365, size: 1870, rot: 123 } }
+// the drawing. The in-game map under it is turned the way the raid leader wants it, which puts
+// the passage at the top.
+const arena = { shape: 'ellipse', rx: 358, ry: 337, yard: 9, entrance: { x: 500, y: 696 }, map: { x: 523, y: 355, size: 1740, rot: -57 } }
 
 export default normalizePlan({ v: 1, arena, tokens: tokens.map((t) => ({ count: 1, ...t })), phases })
